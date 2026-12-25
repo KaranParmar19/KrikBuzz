@@ -20,13 +20,16 @@ export class MatchService {
     const rows = await this.db.select().from(matches).orderBy(asc(matches.createdAt));
     const results: MatchSummary[] = [];
     for (const row of rows) {
-      const latestBall = await this.db
-        .select()
-        .from(balls)
-        .where(and(eq(balls.matchId, row.id), eq(balls.cycle, row.liveCycle)))
-        .orderBy(asc(balls.seq));
+      let score = emptyScore(row.liveInnings === 2 ? row.teamB : row.teamA);
+      if (Number(row.lastSeq) > 0) {
+        const lastRows = await this.db
+          .select({ score: balls.score })
+          .from(balls)
+          .where(and(eq(balls.matchId, row.id), eq(balls.seq, Number(row.lastSeq))))
+          .limit(1);
+        if (lastRows[0]) score = lastRows[0].score;
+      }
 
-      const last = latestBall[latestBall.length - 1];
       results.push({
         id: row.id,
         title: row.title,
@@ -37,7 +40,7 @@ export class MatchService {
         isSimulated: row.isSimulated,
         cycle: row.liveCycle,
         latestSeq: Number(row.lastSeq),
-        score: last ? last.score : emptyScore(row.teamA),
+        score,
       });
     }
     return results;

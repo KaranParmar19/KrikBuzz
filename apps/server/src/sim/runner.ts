@@ -119,6 +119,8 @@ export class SimulatorRunner {
 
   stop(): void {
     this.running = false;
+    this.state = null;
+    this.rng = null;
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -179,10 +181,17 @@ export class SimulatorRunner {
           const nextSeq = Number(matchRow.last_seq) + 1;
 
           // Update match live pointer first so any prediction arriving right after sees the locked state.
+          let nextLiveCycle = res.newState.cycle;
           let nextLiveInnings = res.newState.innings;
           let nextLiveOver = res.newState.over;
           let nextLiveOverStarted = res.newState.overStarted;
-          if (res.inningsEnded && res.endedInnings === 1) {
+          if (res.matchEnded) {
+            // Advance live pointer to an empty next cycle so past-over predictions stay locked.
+            nextLiveCycle = res.newState.cycle + 1;
+            nextLiveInnings = 1;
+            nextLiveOver = 0;
+            nextLiveOverStarted = false;
+          } else if (res.inningsEnded && res.endedInnings === 1) {
             // Prepare pointer for innings 2 over 0 so fans can predict during the brief break.
             nextLiveInnings = 2;
             nextLiveOver = 0;
@@ -193,7 +202,7 @@ export class SimulatorRunner {
             .update(matches)
             .set({
               lastSeq: nextSeq,
-              liveCycle: res.newState.cycle,
+              liveCycle: nextLiveCycle,
               liveInnings: nextLiveInnings,
               liveOver: nextLiveOver,
               liveOverStarted: nextLiveOverStarted,

@@ -221,6 +221,7 @@ async function main() {
   for (const c of clients) c.ws?.close();
 
   const maxSpread = spreads[spreads.length - 1] ?? 0;
+  latencies.sort((a, b) => a - b);
   const maxLatency = latencies[latencies.length - 1] ?? 0;
 
   console.log('--- Results ---');

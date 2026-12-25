@@ -124,14 +124,13 @@ export class WsHub {
   }
 
   private async publishPresence(): Promise<void> {
-    const matchIds = Array.from(this.rooms.keys());
-    if (matchIds.length === 0) return;
+    const localMatchIds = Array.from(this.rooms.keys());
 
     if (this.deps.redis) {
       try {
         const aliveKey = `kb:presence:alive:${this.deps.instanceId}`;
         await this.deps.redis.set(aliveKey, '1', 'EX', PRESENCE_TTL_SEC);
-        for (const matchId of matchIds) {
+        for (const matchId of localMatchIds) {
           const count = this.rooms.get(matchId)?.connectionCount ?? 0;
           await this.deps.redis.hset(`kb:presence:${matchId}`, this.deps.instanceId, String(count));
         }
@@ -141,7 +140,8 @@ export class WsHub {
     }
 
     if (this.deps.isLeader()) {
-      for (const matchId of matchIds) {
+      const targetMatchIds = new Set<string>(['demo', ...localMatchIds]);
+      for (const matchId of targetMatchIds) {
         const watching = await this.getAggregateConnections(matchId);
         await this.publish(matchId, {
           type: 'presence',
