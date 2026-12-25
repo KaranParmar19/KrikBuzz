@@ -1,0 +1,105 @@
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.overGroup {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.overHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--raised);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.overTitle {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.overPips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ballList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ballRow {
+  display: grid;
+  grid-template-columns: 44px 36px 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  animation: rowSlideIn 150ms ease-out 1;
+}
+
+.ballRow:last-child {
+  border-bottom: none;
+}
+
+.ballRef {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--muted);
+  padding-top: 3px;
+}
+
+.ballBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ballHeadline {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.commentary {
+  font-size: 0.94rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.aiTag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  vertical-align: middle;
+}
+
+.empty {
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  color: var(--muted);
+}
+
+.moreRow {
+  display: flex;
+  justify-content: center;
+}

@@ -1,0 +1,48 @@
+.pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: var(--radius-pip);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  border: 1px solid var(--border-subtle);
+}
+
+.dot {
+  background: var(--pip-dot-bg);
+  color: var(--pip-dot-fg);
+}
+
+.run {
+  background: var(--pip-run-bg);
+  color: var(--pip-run-fg);
+}
+
+.four {
+  background: var(--pip-four-bg);
+  color: var(--pip-four-fg);
+  border-color: var(--turf);
+}
+
+.six {
+  background: var(--pip-six-bg);
+  color: var(--pip-six-fg);
+  border-color: var(--turf);
+}
+
+.wicket {
+  background: var(--pip-wicket-bg);
+  color: var(--pip-wicket-fg);
+  border-color: var(--accent);
+}
+
+.extra {
+  background: var(--pip-extra-bg);
+  color: var(--pip-extra-fg);
+}

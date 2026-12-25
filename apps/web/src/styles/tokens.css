@@ -1,0 +1,82 @@
+/* Design tokens verified with antislop-human contrast-check.py (see DESIGN.md). */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1512;
+  --surface: #16201b;
+  --raised: #1e2a24;
+  --border: #4a5c53;
+  --border-subtle: #28362f;
+  --text: #f2efe6;
+  --muted: #a9b3ac;
+  --turf: #5fd08b;
+  --turf-bg: #153222;
+  --accent: #ff5a4e;
+  --accent-btn: #ff5a4e;
+  --accent-btn-hover: #ff7369;
+  --accent-ink: #0e1512;
+  --accent-bg: #361816;
+  --focus-ring: #f2efe6;
+  --shadow-sticky: 0 8px 24px rgba(0, 0, 0, 0.48);
+
+  --pip-dot-bg: #26342d;
+  --pip-dot-fg: #f2efe6;
+  --pip-run-bg: #1e2a24;
+  --pip-run-fg: #f2efe6;
+  --pip-four-bg: #1b432b;
+  --pip-four-fg: #f2efe6;
+  --pip-six-bg: #5fd08b;
+  --pip-six-fg: #0e1512;
+  --pip-wicket-bg: #ff5a4e;
+  --pip-wicket-fg: #0e1512;
+  --pip-extra-bg: #2f3b35;
+  --pip-extra-fg: #f2efe6;
+
+  --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
+  --font-body: 'Hind', system-ui, -apple-system, sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --radius-pip: 9999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f3ea;
+  --surface: #ffffff;
+  --raised: #ebe6d9;
+  --border: #7a857e;
+  --border-subtle: #d4cfc2;
+  --text: #121a16;
+  --muted: #4f5a53;
+  --turf: #1b6e40;
+  --turf-bg: #e2f2e8;
+  --accent: #b8261d;
+  --accent-btn: #c42b22;
+  --accent-btn-hover: #a6221b;
+  --accent-ink: #ffffff;
+  --accent-bg: #fae6e4;
+  --focus-ring: #121a16;
+  --shadow-sticky: 0 8px 24px rgba(18, 26, 22, 0.14);
+
+  --pip-dot-bg: #e5e0d4;
+  --pip-dot-fg: #121a16;
+  --pip-run-bg: #f2eee4;
+  --pip-run-fg: #121a16;
+  --pip-four-bg: #d4eddc;
+  --pip-four-fg: #121a16;
+  --pip-six-bg: #1b6e40;
+  --pip-six-fg: #ffffff;
+  --pip-wicket-bg: #c42b22;
+  --pip-wicket-fg: #ffffff;
+  --pip-extra-bg: #e2e4df;
+  --pip-extra-fg: #121a16;
+}

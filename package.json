@@ -11,7 +11,7 @@
     "dev": "npm run dev --workspaces --if-present",
     "dev:server": "npm run dev --workspace=@krikbuzz/server",
     "dev:web": "npm run dev --workspace=@krikbuzz/web",
-    "build": "npm run build --workspace=@krikbuzz/shared && npm run build --workspace=@krikbuzz/server",
+    "build": "npm run build --workspace=@krikbuzz/shared && npm run build --workspace=@krikbuzz/server && npm run build --workspace=@krikbuzz/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",

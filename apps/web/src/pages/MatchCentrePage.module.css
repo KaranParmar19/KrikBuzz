@@ -1,0 +1,90 @@
+.banner {
+  max-width: 1200px;
+  margin: var(--space-3) auto 0;
+  padding: 0 var(--space-4);
+}
+
+.bannerInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  font-size: 0.9rem;
+}
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) var(--space-6);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: var(--space-4);
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.tabBtn {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabBtn[aria-selected='true'] {
+  background: var(--raised);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.desktopGrid {
+  display: none;
+}
+
+.mobilePanel {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .tabs,
+  .mobilePanel {
+    display: none;
+  }
+  .desktopGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+}
+
+@media (max-width: 640px) {
+  .banner {
+    padding: 0 var(--space-3);
+  }
+  .page {
+    padding: var(--space-3) var(--space-3) var(--space-6);
+  }
+}

@@ -1,0 +1,72 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.heading {
+  font-size: 1.45rem;
+}
+
+.desc {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.chip:hover {
+  border-color: var(--text);
+}
+
+.form {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.inputGrow {
+  flex: 1;
+  min-width: 0;
+}
+
+.answerCard {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+}
+
+.refusalCard {
+  padding: var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-bg);
+}
+
+.answerMeta {
+  margin-top: var(--space-2);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.listening {
+  border-color: var(--accent);
+  color: var(--accent);
+}
