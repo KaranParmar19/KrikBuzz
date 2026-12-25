@@ -23,6 +23,7 @@ services:
 
   api1:
     build: .
+    restart: unless-stopped
     environment:
       INSTANCE_ID: api-1
       PORT: '8080'
@@ -46,6 +47,7 @@ services:
 
   api2:
     build: .
+    restart: unless-stopped
     environment:
       INSTANCE_ID: api-2
       PORT: '8080'

@@ -29,12 +29,18 @@ export function createDb(databaseUrl: string): DbHandle {
   };
 }
 
+const MIGRATION_LOCK_KEY = 88421001;
+
 export async function runMigrations(pool: pg.Pool): Promise<void> {
-  await pool.query(`
+  const client = await pool.connect();
+  try {
+    await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
+    await client.query(`
     DO $$ BEGIN
       CREATE TYPE user_role AS ENUM ('fan', 'admin');
     EXCEPTION
       WHEN duplicate_object THEN NULL;
+      WHEN unique_violation THEN NULL;
     END $$;
 
     CREATE TABLE IF NOT EXISTS users (
@@ -138,4 +144,11 @@ export async function runMigrations(pool: pg.Pool): Promise<void> {
       created_at timestamptz NOT NULL DEFAULT now()
     );
   `);
+  } finally {
+    try {
+      await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]);
+    } finally {
+      client.release();
+    }
+  }
 }
