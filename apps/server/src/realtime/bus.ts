@@ -67,9 +67,15 @@ export class RedisBus implements MatchBus {
     private readonly origin: string,
     private readonly onError?: (err: Error) => void,
   ) {
-    const opts = buildRedisOptions(redisUrl);
-    this.pub = new Redis(redisUrl, opts);
-    this.sub = new Redis(redisUrl, opts);
+    const pubOpts = buildRedisOptions(redisUrl);
+    // Subscriber connections must disable ready-check INFO command so psubscribe never races with INFO.
+    const subOpts: RedisOptions = {
+      ...pubOpts,
+      enableReadyCheck: false,
+      maxRetriesPerRequest: null,
+    };
+    this.pub = new Redis(redisUrl, pubOpts);
+    this.sub = new Redis(redisUrl, subOpts);
 
     this.pub.on('error', (err) => this.onError?.(err));
     this.sub.on('error', (err) => this.onError?.(err));
