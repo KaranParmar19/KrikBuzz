@@ -180,8 +180,9 @@ async function main() {
   const subset = clients.slice(0, subsetCount);
   const savedSeqs = new Map<number, number>();
   for (const c of subset) {
+    c.ws?.removeAllListeners('message');
     savedSeqs.set(c.id, c.lastSeq);
-    c.ws?.close();
+    c.ws?.terminate();
   }
   console.log(`Disconnected ${subsetCount} clients for ${opts.offlineSec}s to test replay...`);
   await new Promise((r) => setTimeout(r, opts.offlineSec * 1000));
