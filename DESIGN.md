@@ -1,0 +1,66 @@
+# Krikbuzz Live Design Direction
+
+## Design Read
+
+Reading this as: a live sports match-centre web app for Indian cricket fans on phones, in a floodlit night-match scoreboard language, dial ENERGY 2 / RHYTHM 2 / MOTION 2.
+
+Antislop mode: `during` (session override).
+
+## Dials
+
+- **ENERGY 2 (Balanced):** Bold scoreboard numerals draw immediate attention to the live match state without turning every supporting panel into a billboard.
+- **RHYTHM 2 (Consistent with breaks):** Mobile uses a focused tab stack under the sticky scoreboard; desktop (>= 1024px) shifts to an asymmetric two-column layout with feed and scorecard on the left and predict, leaderboard, chat, and ask stacked on the right.
+- **MOTION 2 (Purposeful transitions):** Score digits roll on change to draw the eye to updated runs/wickets; a one-shot 600ms band flash highlights wickets (leather red) and boundaries (chalk); new feed rows slide in over 150ms. Zero endless loops. All non-essential motion is disabled under `prefers-reduced-motion: reduce`.
+
+## Palette (WCAG AA verified with antislop-human contrast-check.py)
+
+Core palette: 2 neutrals + turf green (semantic success/pick) + 1 deliberate accent (leather red).
+
+### Dark theme (default: Floodlit Night Match)
+
+- Base background: `#0E1512` (stadium ink, night-match ground plane)
+- Surface panel: `#16201B`
+- Raised surface: `#1E2A24`
+- Primary text (chalk): `#F2EFE6` (`16.10:1` on base, `12.94:1` on raised)
+- Muted text: `#A9B3AC` (`8.58:1` on base, `7.74:1` on surface)
+- Turf green (your pick / success / exact prediction): `#5FD08B` (`8.66:1` on surface)
+- Single accent (leather ball red, used ONLY for wickets, LIVE state, and primary action): `#FF5A4E` (`6.01:1` on base, `5.43:1` on surface)
+- Text on leather red button: `#0E1512` (`6.01:1`)
+
+### Light theme (Day Match Scorecard)
+
+- Base background: `#F6F3EA` (warm scorecard stock)
+- Surface panel: `#FFFFFF`
+- Primary text: `#121A16` (`15.97:1` on base)
+- Muted text: `#4F5A53` (`6.48:1` on base, `7.19:1` on surface)
+- Turf green: `#1B6E40` (`6.27:1` on surface)
+- Accent red text: `#B8261D` (`5.68:1` on base)
+- Accent red button background: `#C42B22` with `#FFFFFF` text (`5.65:1`)
+
+## Typography
+
+- **Display and scoreboard numerals:** `Barlow Condensed` (600, 700), self-hosted via `@fontsource/barlow-condensed`. Reason: condensed signage proportions echo stadium scoreboards and let large scores fit cleanly on 360px phone widths. Score numerals use `font-variant-numeric: tabular-nums` so updates never jitter horizontally.
+- **Body and UI copy:** `Hind` (400, 600), self-hosted via `@fontsource/hind`. Reason: designed by Indian Type Foundry with clean legibility at small mobile sizes and native Devanagari coverage for future localization.
+- **No third-party render-blocking font CDNs.**
+
+## Identity Motif
+
+The **over strip**: six compact ball pips per over (`·` dot, `1`, `2`, `3`, `4`, `6`, `W`, `wd`, `nb`), reused across the sticky scoreboard, ball-by-ball over headers, and prediction outcome recaps. Ball pips are the only fully round elements (`border-radius: 9999px`).
+
+## Surface Rules & Dose Caps
+
+- **Border radius:** `4px` on inputs/chips/buttons, `10px` on panels, `9999px` only on ball pips.
+- **Shadow:** Only on the sticky scoreboard once scrolled and on modal dialogs. Flat everywhere else.
+- **Glassmorphism / glow / gradients / background grids:** None. Surfaces stay solid and matte to preserve outdoor phone readability.
+- **Icons:** Inline SVGs written directly for send, mic, bell, and theme toggle, each with `aria-hidden="true"` inside labelled buttons. No decorative emoji, no stock icon pack.
+- **Logo / wordmark:** Typeset text wordmark `Krikbuzz Live` in Barlow Condensed. No generated logo asset.
+
+## One-line Decision Reasons (R-31)
+
+- **Why dark stadium-ink default:** Evening cricket matches are watched primarily in dim rooms and outdoors at night; high-contrast chalk numerals prevent glare while staying legible.
+- **Why light mode toggle:** Fans watching afternoon matches outdoors need a bright warm-paper scorecard mode that stays readable in sunlight.
+- **Why leather red as the single accent:** It matches the focal object of the sport (the ball) and draws the eye immediately to wickets, the live connection state, and the primary action.
+- **Why turf green for predictions:** It distinguishes user picks and correct prediction scoring from wicket/live alerts without introducing another loud accent.
+- **Why sticky scoreboard with tabular numerals:** The live score is the single focal point on every screen; tabular numerals prevent layout shift every 2.5 seconds.
+- **Why ARIA tabs on mobile and two columns on desktop:** Phone screens need one-handed thumb access to each feed/action without endless scrolling, while desktop can show context side by side.
+- **Why "AI" label only on generated commentary lines:** Fans should know which commentary lines were generated by an LLM vs deterministic templates, without decorative "AI Powered" badges.

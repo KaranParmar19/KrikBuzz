@@ -1,0 +1,36 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:server": "npm run dev --workspace=@krikbuzz/server",
+    "dev:web": "npm run dev --workspace=@krikbuzz/web",
+    "build": "npm run build --workspace=@krikbuzz/shared && npm run build --workspace=@krikbuzz/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run packages/shared apps/server/src",
+    "test:contract": "vitest run apps/server/test/contract",
+    "loadtest": "tsx scripts/loadtest.ts",
+    "contract:check": "tsx scripts/contract-check.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/node": "^22.10.5",
+    "@typescript-eslint/eslint-plugin": "^8.20.0",
+    "@typescript-eslint/parser": "^8.20.0",
+    "cross-env": "^7.0.3",
+    "eslint": "^9.18.0",
+    "eslint-config-prettier": "^10.0.1",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^2.1.8"
+  }
+}
