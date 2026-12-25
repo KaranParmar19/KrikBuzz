@@ -23,7 +23,7 @@ import { balls } from '../../src/db/schema.js';
 import { and, eq } from 'drizzle-orm';
 
 const TEST_DB_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz_test';
+  process.env.TEST_DATABASE_URL ?? 'postgres://krikbuzz:krikbuzz@localhost:5433/krikbuzz_test';
 const ADMIN_EMAIL = 'admin@krikbuzz.test';
 const ADMIN_PASSWORD = 'AdminPassword123!';
 
@@ -149,6 +149,7 @@ describe('Krikbuzz Live contract suite', () => {
         ...(init?.headers ?? {}),
       },
     });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await res.json().catch(() => ({}))) as Record<string, any>;
     return { status: res.status, headers: res.headers, body };
   }

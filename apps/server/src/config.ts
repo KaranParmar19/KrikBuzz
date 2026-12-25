@@ -19,7 +19,7 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string()
     .min(1)
-    .default('postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz'),
+    .default('postgres://krikbuzz:krikbuzz@localhost:5433/krikbuzz'),
   REDIS_URL: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
   JWT_SECRET: z
     .string()
