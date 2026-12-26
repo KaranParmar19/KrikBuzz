@@ -8,7 +8,7 @@
   --border: #858992;
   --border-subtle: #cecac1;
   --accent: #c42715;
-  --accent-btn: #11182e;
+  --accent-btn: #0a0a0a;
   --accent-btn-hover: #b32a16;
   --accent-bg: #ffede3;
   --accent-ink: white;
@@ -48,23 +48,24 @@
 }
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0b1225;
-  --surface: #111c36;
-  --raised: #1b2946;
-  --text: #fff9ec;
-  --muted: #b9c3da;
-  --border: #8290ae;
-  --border-subtle: #34425e;
-  --accent: #ff8562;
-  --accent-btn: #ffd448;
-  --accent-btn-hover: #ffb036;
-  --accent-ink: #09132c;
-  --accent-bg: #46222d;
+  --bg: #050505;
+  --surface: #111111;
+  --raised: #1a1a1a;
+  --navy: #0a0a0a;
+  --text: #fafafa;
+  --muted: #a3a3a3;
+  --border: #525252;
+  --border-subtle: #262626;
+  --accent: #ff7a55;
+  --accent-btn: #fafafa;
+  --accent-btn-hover: #e5e5e5;
+  --accent-ink: #050505;
+  --accent-bg: #2a1412;
   --turf: #9ec5ff;
-  --turf-bg: #182f55;
+  --turf-bg: #171d29;
   --blue: #78a4ff;
-  --focus-ring: #ffe566;
-  --shadow-sticky: 0 8px 24px #0005;
+  --focus-ring: #ffda46;
+  --shadow-sticky: 0 8px 24px rgba(0, 0, 0, 0.72);
 }
 @media (max-width: 700px) {
   :root {

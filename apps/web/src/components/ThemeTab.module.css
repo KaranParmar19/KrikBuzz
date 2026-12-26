@@ -1,0 +1,92 @@
+.anchor {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.anchor[data-edge='right'] {
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.anchor[data-edge='left'] {
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.tab {
+  position: relative;
+  flex-shrink: 0;
+  pointer-events: auto;
+  filter: drop-shadow(0 8px 20px rgba(7, 17, 39, 0.28));
+}
+
+.shape {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+
+.btn {
+  position: absolute;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #fffaf0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ringSvg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.ringProgress {
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.glyph {
+  position: relative;
+  opacity: 0.45;
+  transform: scale(0.92);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.glyph[data-on] {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.btn:hover .glyph {
+  opacity: 0.85;
+}
+
+.btn:hover .glyph[data-on] {
+  opacity: 1;
+}
+
+@media (max-width: 760px) {
+  .anchor[data-edge='right'] {
+    top: 42%;
+    transform: translateY(-50%) scale(0.86);
+    transform-origin: right center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ringProgress,
+  .glyph {
+    transition: none;
+  }
+}

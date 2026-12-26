@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Header } from './components/Header';
+import { LiveScoresTicker } from './components/LiveScoresTicker';
+import { ThemeTab } from './components/ThemeTab';
 import { MatchListPage } from './pages/MatchListPage';
 import { MatchCentrePage } from './pages/MatchCentrePage';
+import { LiveMatchPage } from './pages/LiveMatchPage';
 import { AuthPage } from './pages/AuthPage';
 import { AdminPage } from './pages/AdminPage';
 
@@ -54,7 +57,7 @@ function Shell() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B1225' : '#FAF8F1');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#050505' : '#FAF8F1');
     try {
       window.localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -63,7 +66,7 @@ function Shell() {
   }, [theme]);
 
   const matchRoute = /^\/m\/([^/]+)/.exec(location.pathname);
-  const matchId = location.pathname === '/' ? 'demo' : matchRoute?.[1];
+  const matchId = matchRoute?.[1];
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname, location.search]);
@@ -73,14 +76,13 @@ function Shell() {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <Header
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        matchId={matchId}
-      />
+      <Header matchId={matchId} />
+      <ThemeTab theme={theme} onChangeTheme={setTheme} edge="right" reveal="circle" />
+      {matchId && <LiveScoresTicker />}
       <Routes>
-        <Route path="/" element={<MatchCentrePage />} />
+        <Route path="/" element={<MatchListPage />} />
         <Route path="/matches" element={<MatchListPage />} />
+        <Route path="/live/:id" element={<LiveMatchPage />} />
         <Route path="/m/:id" element={<MatchCentrePage key={matchId} />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
@@ -89,7 +91,7 @@ function Shell() {
       </Routes>
       <footer className="site-footer">
         <Link to="/matches">All matches</Link>
-        <span>Demo matches use fictional teams and players.</span>
+        <span>Live international scores via ESPNcricinfo RSS · Interactive ball-by-ball engine</span>
       </footer>
     </>
   );

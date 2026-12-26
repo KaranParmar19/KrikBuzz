@@ -1,24 +1,98 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../stores/auth';
 import { useMatchStore } from '../stores/match';
 import { isPushSupported, subscribeWicketAlerts, unsubscribeWicketAlerts } from '../lib/push';
-import { BellIcon, MicIcon, MoonIcon, SunIcon } from './Icons';
+import { BellIcon, MicIcon } from './Icons';
+import { GlideNavbar, type GlideNavItem } from './GlideNavbar';
 import styles from './Header.module.css';
 
-const SECTIONS = [
-  ['match', 'Match', 'M6 4h4m4 0h4M6 7v14m6-14v14m6-14v14'],
-  ['predict', 'Predictions', 'M21 12a9 9 0 1 1-9-9 M16 12a4 4 0 1 1-4-4 M12 12l9-9m0 0v4m0-4h-4'],
-  ['chat', 'Fan chat', 'M6 18l-3 3V6q0-3 3-3h12q3 0 3 3v9q0 3-3 3Z M8 11h.1m4 0h.1m4 0h.1'],
-  ['ask', 'Ask Krikbuzz', ''],
-] as const;
+function StumpsIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6 4h4m4 0h4M6 7v14m6-14v14m6-14v14" />
+    </svg>
+  );
+}
+
+function TargetIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 12a9 9 0 1 1-9-9" />
+      <path d="M16 12a4 4 0 1 1-4-4" />
+      <path d="M12 12l9-9m0 0v4m0-4h-4" />
+    </svg>
+  );
+}
+
+function ChatBubbleIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6 18l-3 3V6q0-3 3-3h12q3 0 3 3v9q0 3-3 3Z" />
+      <path d="M8 11h.1m4 0h.1m4 0h.1" />
+    </svg>
+  );
+}
+
+function LivePulseIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+      <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13" />
+    </svg>
+  );
+}
+
+function RefereeIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3Z" />
+      <path d="M9.5 12l1.8 1.8 3.7-3.8" />
+    </svg>
+  );
+}
+
 interface HeaderProps {
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
   matchId?: string;
 }
 
-export function Header({ theme, onToggleTheme, matchId }: HeaderProps) {
+export function Header({ matchId }: HeaderProps) {
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
   const location = useLocation();
@@ -36,7 +110,8 @@ export function Header({ theme, onToggleTheme, matchId }: HeaderProps) {
     document.addEventListener('pointerdown', close);
     return () => document.removeEventListener('pointerdown', close);
   }, [open]);
-  const path = matchId ? location.pathname : '/';
+
+  const matchPath = matchId ? `/m/${matchId}` : '/m/demo';
   const view = new URLSearchParams(location.search).get('view') ?? 'match';
   const watching = useMatchStore((s) => s.watching);
   const navigate = useNavigate();
@@ -81,32 +156,52 @@ export function Header({ theme, onToggleTheme, matchId }: HeaderProps) {
     }
   };
 
+  const navItems = useMemo<GlideNavItem[]>(() => {
+    const base: GlideNavItem[] = [
+      { id: 'matches', label: 'World Wire', to: '/', icon: <LivePulseIcon /> },
+      { id: 'centre', label: 'Ball-by-Ball', to: matchPath, icon: <StumpsIcon /> },
+      { id: 'predict', label: 'Predictions', to: `${matchPath}?view=predict`, icon: <TargetIcon /> },
+      { id: 'chat', label: 'Fan Chat', to: `${matchPath}?view=chat`, icon: <ChatBubbleIcon /> },
+      { id: 'ask', label: 'Ask Krikbuzz', to: `${matchPath}?view=ask`, icon: <MicIcon /> },
+    ];
+    if (user?.role === 'admin') {
+      base.push({ id: 'admin', label: 'Referee', to: '/admin', icon: <RefereeIcon /> });
+    }
+    return base;
+  }, [matchPath, user?.role]);
+
+  const activeNavId = useMemo(() => {
+    if (location.pathname === '/admin') return 'admin';
+    if (location.pathname === '/login' || location.pathname === '/signup') return '';
+    if (matchId) {
+      if (view === 'predict' || view === 'chat' || view === 'ask') return view;
+      return 'centre';
+    }
+    return 'matches';
+  }, [location.pathname, matchId, view]);
+
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
         <Link to="/" className={styles.wordmark}>
-          <img width="39" height="39" alt="" src="/icon-192.svg" />
+          <img width="36" height="36" alt="" src="/icon-192.svg" />
           Krikbuzz <em>LIVE</em>
         </Link>
-        <nav className={styles.links} aria-label="Main navigation">
-          <Link
-            aria-current={
-              view === 'match' && (matchId || location.pathname === '/matches') ? 'page' : undefined
-            }
-            to="/matches"
-          >
-            Matches
-          </Link>
-          {SECTIONS.slice(1).map(([key, label]) => (
-            <Link
-              key={key}
-              to={path + '?view=' + key}
-              aria-current={view === key ? 'page' : undefined}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+
+        <div className={styles.glideDesktop}>
+          <GlideNavbar
+            items={navItems}
+            activeId={activeNavId}
+            bounce={35}
+            radius={16}
+            iconSize={20}
+            slotWidth={68}
+            barHeight={44}
+            gap={6}
+            ariaLabel="Main navigation"
+          />
+        </div>
+
         <div className={styles.actions}>
           {canPush && (
             <button
@@ -145,33 +240,23 @@ export function Header({ theme, onToggleTheme, matchId }: HeaderProps) {
               if (e.key === 'Escape') setOpen(false);
             }}
           >
-            <Link className={styles.mobileOnly} to="/matches">
-              All matches
-            </Link>
             {matchId && watching > 0 && (
               <span className={styles.mobileOnly}>{watching} watching</span>
             )}
-            <button
-              type="button"
-              className={styles.iconBtn}
-              onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            >
-              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-              <span className={styles.mobileOnly}>{theme === 'dark' ? 'Light' : 'Dark'} theme</span>
-            </button>
-            {user?.role === 'admin' && <Link to="/admin">Admin</Link>}
             {user ? (
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  clearSession();
-                  navigate('/');
-                }}
-                aria-label={'Log out ' + user.name}
-              >
-                Log out
-              </button>
+              <>
+                <span className={styles.userName}>{user.name}</span>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    clearSession();
+                    navigate('/');
+                  }}
+                  aria-label={'Log out ' + user.name}
+                >
+                  Log out
+                </button>
+              </>
             ) : (
               <Link to="/login" className="btn btn-primary">
                 Sign in
@@ -180,39 +265,26 @@ export function Header({ theme, onToggleTheme, matchId }: HeaderProps) {
           </div>
         </div>
       </div>
+
       {pushNote && (
         <button role="status" className={styles.note} onClick={() => setPushNote(null)}>
           {pushNote} ×
         </button>
       )}
-      {matchId && (
-        <nav aria-label="Match navigation" className={styles.dock}>
-          {SECTIONS.map(([key, label, d]) => (
-            <Link
-              key={key}
-              aria-current={key === view ? 'page' : undefined}
-              to={path + (key === 'match' ? '' : '?view=' + key)}
-            >
-              {key === 'ask' ? (
-                <MicIcon />
-              ) : (
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d={d} />
-                </svg>
-              )}
-              {key === 'ask' ? 'Ask' : key === 'predict' ? 'Predict' : label}
-            </Link>
-          ))}
-        </nav>
-      )}
+
+      <div className={styles.dock}>
+        <GlideNavbar
+          items={navItems}
+          activeId={activeNavId}
+          bounce={35}
+          radius={16}
+          iconSize={18}
+          slotWidth={44}
+          barHeight={40}
+          gap={2}
+          ariaLabel="Mobile navigation"
+        />
+      </div>
     </header>
   );
 }

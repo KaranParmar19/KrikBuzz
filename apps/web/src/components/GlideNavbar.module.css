@@ -1,0 +1,153 @@
+.bar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--glide-gap, 2px);
+  padding: var(--glide-pad, 4px);
+  border-radius: var(--glide-outer, 14px);
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 1px var(--border-subtle),
+    0 1px 2px rgba(7, 17, 39, 0.06),
+    0 8px 24px -10px rgba(7, 17, 39, 0.18);
+  box-sizing: border-box;
+  contain: layout style;
+  --glide-lens: #0a0a0a;
+  --glide-lens-ink: #ffffff;
+  --glide-ink: var(--muted);
+  --glide-ink-hover: var(--text);
+}
+
+:global([data-theme='dark']) .bar {
+  background: #121212;
+  --glide-lens: #fafafa;
+  --glide-lens-ink: #0a0a0a;
+  --glide-ink: #8f8f8f;
+  --glide-ink-hover: #fafafa;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 10px 28px -10px rgba(0, 0, 0, 0.75);
+}
+
+.tile {
+  position: absolute;
+  left: 0;
+  top: var(--glide-pad, 4px);
+  height: var(--glide-h, 38px);
+  border-radius: var(--glide-inner, 10px);
+  background: var(--glide-lens);
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+.bar[data-ready] .tile {
+  transition:
+    transform var(--glide-td, 0.28s) var(--glide-spring, cubic-bezier(0.34, 1.21, 0.5, 1)),
+    width var(--glide-td, 0.28s) var(--glide-spring, cubic-bezier(0.34, 1.21, 0.5, 1)),
+    opacity 0.2s ease;
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: var(--glide-h, 38px);
+  border-radius: var(--glide-inner, 10px);
+  box-sizing: border-box;
+  color: var(--glide-ink);
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab:hover {
+  color: var(--glide-ink-hover);
+}
+
+.tab[data-on],
+.tab[data-on]:hover {
+  color: var(--glide-lens-ink);
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.name {
+  display: grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns var(--glide-d, 0.28s) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab[data-on] .name {
+  grid-template-columns: 1fr;
+}
+
+.nameClip {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.nameText,
+.measureItem {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: var(--glide-h, 44px);
+  white-space: nowrap;
+}
+
+.nameText {
+  opacity: 0;
+  transform: translateX(-6px);
+  transition:
+    opacity 0.16s ease,
+    transform var(--glide-d, 0.28s) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab[data-on] .nameText {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.2s ease 0.06s,
+    transform var(--glide-d, 0.28s) cubic-bezier(0.22, 1, 0.36, 1) 0.06s;
+}
+
+.measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.measureItem {
+  position: absolute;
+}
+
+.bar:not([data-ready]),
+.bar:not([data-ready]) * {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .bar * {
+    transition: none !important;
+  }
+}
