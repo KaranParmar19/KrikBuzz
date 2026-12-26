@@ -135,12 +135,57 @@ export interface MatchSummary {
   title: string;
   teamA: string;
   teamB: string;
+  teamACode?: string;
+  teamBCode?: string;
+  series?: string;
+  venue?: string;
   formatOvers: number;
   status: string;
   isSimulated: boolean;
   cycle: number;
   latestSeq: number;
   score: ScoreSnapshot | null;
+}
+
+export interface LiveExternalMatch {
+  id: string;
+  rawTitle: string;
+  teamA: string;
+  teamAScore: string | null;
+  teamABatting: boolean;
+  teamB: string;
+  teamBScore: string | null;
+  teamBBatting: boolean;
+  status: 'live' | 'upcoming';
+  url: string;
+  source: string;
+}
+
+export interface LiveScoreTick {
+  ts: string;
+  rawTitle: string;
+  teamAScore: string | null;
+  teamBScore: string | null;
+  note: string;
+}
+
+export interface LiveExternalMatchDetail {
+  match: LiveExternalMatch;
+  chatMatchId: string;
+  updatedAt: string;
+  stale: boolean;
+  summary: string;
+  wicketsInHand: number | null;
+  leadOrTrail: string | null;
+  timeline: LiveScoreTick[];
+  otherLive: LiveExternalMatch[];
+}
+
+export interface LiveScoresResponse {
+  source: string;
+  updatedAt: string;
+  stale: boolean;
+  matches: LiveExternalMatch[];
 }
 
 export interface PredictionWindow {

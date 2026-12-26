@@ -32,11 +32,27 @@ export class FakeLlmClient implements LlmClient {
           totalRuns: number;
         }>;
         const lines = items.map((b) => {
-          let text = `${b.bowler} to ${b.batter}, dot ball.`;
-          if (b.event === 'six') text = `${b.batter} launches ${b.bowler} for six.`;
-          else if (b.event === 'four') text = `${b.batter} drives ${b.bowler} for four.`;
-          else if (b.event === 'wicket') text = `Wicket! ${b.bowler} strikes against ${b.batter}.`;
-          else if (b.totalRuns > 0) text = `${b.batter} takes ${b.totalRuns} off ${b.bowler}.`;
+          const i = Math.abs(b.seq);
+          let text =
+            i % 2 === 0
+              ? `${b.bowler} hits a tight length, ${b.batter} defends solidly. No run.`
+              : `Good channel from ${b.bowler}; ${b.batter} pushes straight to cover for a dot.`;
+          if (b.event === 'six')
+            text =
+              i % 2 === 0
+                ? `SIX! ${b.batter} clears the front leg and launches ${b.bowler} over long-on.`
+                : `SIX! Clean strike from ${b.batter}, sailing deep into the stands off ${b.bowler}.`;
+          else if (b.event === 'four')
+            text =
+              i % 2 === 0
+                ? `FOUR! ${b.batter} threads the cover gap with a crisp drive off ${b.bowler}.`
+                : `FOUR! Short from ${b.bowler} and ${b.batter} dispatches it cleanly to the rope.`;
+          else if (b.event === 'wicket')
+            text = `WICKET! ${b.bowler} breaks through and sends ${b.batter} back to the pavilion.`;
+          else if (b.totalRuns === 2)
+            text = `${b.batter} works ${b.bowler} into the deep and hustles back for 2.`;
+          else if (b.totalRuns > 0)
+            text = `${b.batter} nudges ${b.bowler} into the gap to rotate strike for ${b.totalRuns}.`;
           return { seq: b.seq, text };
         });
         return { lines } as T;

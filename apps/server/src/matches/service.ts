@@ -31,7 +31,11 @@ export class MatchService {
   constructor(private readonly db: Database) {}
 
   async listMatches(): Promise<MatchSummary[]> {
-    const rows = await this.db.select().from(matches).orderBy(asc(matches.createdAt));
+    const rows = await this.db
+      .select()
+      .from(matches)
+      .where(eq(matches.isSimulated, true))
+      .orderBy(asc(matches.createdAt));
     const results: MatchSummary[] = [];
     for (const row of rows) {
       let score = emptyScore(row.liveInnings === 2 ? row.teamB : row.teamA);
@@ -49,6 +53,10 @@ export class MatchService {
         title: row.title,
         teamA: row.teamA,
         teamB: row.teamB,
+        teamACode: row.config.teamACode,
+        teamBCode: row.config.teamBCode,
+        series: row.config.series,
+        venue: row.config.venue,
         formatOvers: row.formatOvers,
         status: row.status,
         isSimulated: row.isSimulated,
@@ -205,6 +213,10 @@ export class MatchService {
       title: row.title,
       teamA: row.teamA,
       teamB: row.teamB,
+      teamACode: row.config.teamACode,
+      teamBCode: row.config.teamBCode,
+      series: row.config.series,
+      venue: row.config.venue,
       formatOvers: row.formatOvers,
       status: row.status,
       isSimulated: row.isSimulated,

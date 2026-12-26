@@ -10,42 +10,49 @@ export interface CommentaryLineResult {
 }
 
 const DOT_TEMPLATES = [
-  (b: BallMessage) => `${b.bowler} keeps it tight, no run for ${b.batter}.`,
-  (b: BallMessage) => `${b.batter} defends solidly, dot ball.`,
-  (b: BallMessage) => `Good length from ${b.bowler}, straight to the fielder.`,
-  (b: BallMessage) => `Beaten outside off! Dot ball from ${b.bowler}.`,
+  (b: BallMessage) => `${b.bowler} hits a hard length outside off, ${b.batter} punches straight to cover. No run.`,
+  (b: BallMessage) => `Sharp seam movement from ${b.bowler}. ${b.batter} defends watchfully back down the pitch.`,
+  (b: BallMessage) => `Slower cutter dug into the surface by ${b.bowler}; ${b.batter} is early on the pull and misses.`,
+  (b: BallMessage) => `Full and straight at the stumps from ${b.bowler}, jammed out by ${b.batter} for a dot.`,
+  (b: BallMessage) => `Beaten past the outside edge! Tight channel from ${b.bowler} keeps the pressure on.`,
 ];
 
 const SINGLE_TEMPLATES = [
-  (b: BallMessage) => `${b.batter} nudges it into the gap for 1.`,
-  (b: BallMessage) => `Quick single taken by ${b.batter} off ${b.bowler}.`,
-  (_b: BallMessage) => `Rotated the strike nicely with 1 run.`,
+  (b: BallMessage) => `${b.batter} opens the face and guides ${b.bowler} down to third man for 1.`,
+  (b: BallMessage) => `Tucked off the hips to deep square leg; ${b.batter} rotates strike with a brisk single.`,
+  (b: BallMessage) => `Soft hands into the mid-wicket pocket, ${b.batter} calls early and steals 1.`,
+  (b: BallMessage) => `Driven firmly down the ground to long-on for a single off ${b.bowler}.`,
 ];
 
 const DOUBLE_TEMPLATES = [
-  (b: BallMessage) => `Good running between the wickets, ${b.batter} collects 2.`,
-  (_b: BallMessage) => `Punched into deep space for 2 runs.`,
+  (b: BallMessage) => `Crisp punch into the deep cover gap by ${b.batter}, sharp running brings 2 runs.`,
+  (b: BallMessage) => `Whipped past mid-wicket off ${b.bowler}; good hustle between the wickets for 2.`,
+  (b: BallMessage) => `Guided fine past short third, the sweeper cuts it off to keep ${b.batter} to 2.`,
 ];
 
 const FOUR_TEMPLATES = [
-  (b: BallMessage) => `FOUR! ${b.batter} threads the gap off ${b.bowler}.`,
-  (b: BallMessage) => `Cracked to the rope for 4 by ${b.batter}.`,
-  (b: BallMessage) => `Crisp timing from ${b.batter}, races away for 4.`,
+  (b: BallMessage) => `FOUR! ${b.batter} leans into a textbook cover drive off ${b.bowler} and pierces the infield.`,
+  (b: BallMessage) => `FOUR! Short and wide from ${b.bowler}, ${b.batter} cuts fiercely backward of point to the rope.`,
+  (b: BallMessage) => `FOUR! ${b.batter} picks the length early and whips ${b.bowler} cleanly through mid-wicket.`,
+  (b: BallMessage) => `FOUR! Lofted over extra cover with pure timing from ${b.batter}, one bounce into the boards.`,
 ];
 
 const SIX_TEMPLATES = [
-  (b: BallMessage) => `SIX! ${b.batter} clears the boundary off ${b.bowler}.`,
-  (b: BallMessage) => `Launched high and handsome for 6 by ${b.batter}.`,
-  (b: BallMessage) => `Big hit! ${b.batter} sends ${b.bowler} for 6.`,
+  (b: BallMessage) => `SIX! ${b.batter} clears the front leg and launches ${b.bowler} deep into the stands over long-on.`,
+  (b: BallMessage) => `SIX! Picked up effortlessly off the hip by ${b.batter}, sailing way back over deep square leg.`,
+  (b: BallMessage) => `SIX! Clean strike straight down the ground from ${b.batter} as ${b.bowler} misses the yorker.`,
+  (b: BallMessage) => `SIX! High and handsome over extra cover! ${b.batter} puts real pressure back on ${b.bowler}.`,
 ];
 
 const WICKET_TEMPLATES = [
   (b: BallMessage) => {
     const d = b.wicket ? formatDismissal(b.wicket, b.bowler) : 'out';
-    return `WICKET! ${b.wicket?.playerOut ?? b.batter} ${d}. ${b.score.battingTeam} ${b.score.runs}/${b.score.wickets}.`;
+    return `WICKET! ${b.wicket?.playerOut ?? b.batter} ${d}. Huge breakthrough as ${b.score.battingTeam} slip to ${b.score.runs}/${b.score.wickets}.`;
   },
-  (b: BallMessage) =>
-    `Breakthrough for ${b.bowler}! ${b.wicket?.playerOut ?? b.batter} has to go. Score ${b.score.runs}/${b.score.wickets}.`,
+  (b: BallMessage) => {
+    const d = b.wicket ? formatDismissal(b.wicket, b.bowler) : 'out';
+    return `OUT! ${b.bowler} strikes! ${b.wicket?.playerOut ?? b.batter} ${d}, leaving ${b.score.battingTeam} at ${b.score.runs}/${b.score.wickets}.`;
+  },
 ];
 
 export function templateCommentary(ball: BallMessage): string {

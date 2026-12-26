@@ -10,7 +10,7 @@ import {
   type SimulateForceOutcome,
   type WicketKind,
 } from '@krikbuzz/shared';
-import { HEATWAVE_XI, MONSOON_XI, type TeamDefinition } from './teams.js';
+import { AUSTRALIA_XI, INDIA_XI, type TeamDefinition } from './teams.js';
 import { pickOne, type Rng } from './rng.js';
 
 export interface SimState {
@@ -99,8 +99,8 @@ export function createInitialSimState(
   cycle: number,
   formatOvers: number,
   rng: Rng,
-  teamA: TeamDefinition = MONSOON_XI,
-  teamB: TeamDefinition = HEATWAVE_XI,
+  teamA: TeamDefinition = INDIA_XI,
+  teamB: TeamDefinition = AUSTRALIA_XI,
 ): SimState {
   const bowler = chooseBowler(teamB, {}, null, formatOvers, rng);
   return {
@@ -542,8 +542,8 @@ export function rebuildStateFromBalls(
   formatOvers: number,
   cycleBalls: readonly BallMessage[],
   rng: Rng,
-  teamA: TeamDefinition = MONSOON_XI,
-  teamB: TeamDefinition = HEATWAVE_XI,
+  teamA: TeamDefinition = INDIA_XI,
+  teamB: TeamDefinition = AUSTRALIA_XI,
 ): SimState {
   if (cycleBalls.length === 0) {
     return createInitialSimState(cycle, formatOvers, rng, teamA, teamB);

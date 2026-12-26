@@ -170,11 +170,11 @@ async function run() {
   await button(fan, 'Lock in my pick');
   await textVisible(fan, 'Pick locked');
   await adminAction(admin, '1');
-  assert.equal((await match()).striker.name, 'Rohan Nair');
+  assert.equal((await match()).striker.name, 'Yashasvi Jaiswal');
   for (const n of ['4', '0', '0', '1', '1']) await adminAction(admin, n);
   const detail = await match();
   assert.equal(detail.score.runs, 7);
-  assert.equal(detail.striker.name, 'Aarav Mehta');
+  assert.equal(detail.striker.name, 'Rohit Sharma');
   await textVisible(fan, '+10 points');
   await textVisible(fan, 'Match Fan (you)');
   await textVisible(spectator, '7/0');
@@ -216,7 +216,7 @@ async function run() {
   const afterWicket = await match();
   assert.equal(afterWicket.striker.out, false);
   assert.equal(afterWicket.nonStriker.out, false);
-  assert.ok([afterWicket.striker.name, afterWicket.nonStriker.name].includes('Dev Kulkarni'));
+  assert.ok([afterWicket.striker.name, afterWicket.nonStriker.name].includes('Virat Kohli'));
   await adminAction(admin, '6');
   await fan.context().setOffline(false);
   await fan.locator('[data-live=true]').waitFor();
@@ -228,15 +228,15 @@ async function run() {
     'PASS offline reload, wicket and six replay, scorecard, highlights and over navigation',
   );
   for (let i = 0; i < 4; i++) await adminAction(admin, '0');
-  await textVisible(fan, 'Heatwave need 14 from 12 balls');
+  await textVisible(fan, 'Australia need 14 from 12 balls');
   await adminAction(admin, '1');
   const chase = await match();
   assert.equal(chase.score.target, 14);
-  await textVisible(fan, 'Heatwave need 13 from 11 balls');
+  await textVisible(fan, 'Australia need 13 from 11 balls');
   await fan.getByRole('tab', { name: 'Scorecard' }).click();
   await textVisible(fan, 'Innings 1 recap');
   for (const n of ['6', '6', '1']) await adminAction(admin, n);
-  await textVisible(fan, 'Heatwave XI win');
+  await textVisible(fan, 'Australia win');
   const next = await match();
   assert.equal(next.cycle, detail.cycle + 1);
   assert.equal(next.score.runs, 0);

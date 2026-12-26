@@ -7,40 +7,96 @@ export interface PlayerProfile {
 
 export interface TeamDefinition {
   name: string;
+  code: string;
   players: PlayerProfile[];
 }
 
-/** Clearly fictional teams and players for the always-live demo match. */
-export const MONSOON_XI: TeamDefinition = {
-  name: 'Monsoon XI',
+export const INDIA_XI: TeamDefinition = {
+  name: 'India',
+  code: 'IND',
   players: [
-    { name: 'Aarav Mehta', role: 'batter', batting: 1.15, bowling: 0.5 },
-    { name: 'Rohan Nair', role: 'batter', batting: 1.12, bowling: 0.5 },
-    { name: 'Dev Kulkarni', role: 'batter', batting: 1.18, bowling: 0.6 },
-    { name: 'Ishaan Verma', role: 'keeper', batting: 1.05, bowling: 0.5 },
-    { name: 'Vivaan Rao', role: 'allrounder', batting: 1.08, bowling: 0.98 },
-    { name: 'Arjun Deshmukh', role: 'allrounder', batting: 0.98, bowling: 1.05 },
-    { name: 'Siddharth Joshi', role: 'allrounder', batting: 0.9, bowling: 1.02 },
-    { name: 'Pranav Iyer', role: 'bowler', batting: 0.72, bowling: 1.15 },
-    { name: 'Karan Bhatia', role: 'bowler', batting: 0.68, bowling: 1.12 },
-    { name: 'Nikhil Menon', role: 'bowler', batting: 0.64, bowling: 1.1 },
-    { name: 'Tejas Patil', role: 'bowler', batting: 0.6, bowling: 1.08 },
+    { name: 'Rohit Sharma', role: 'batter', batting: 1.18, bowling: 0.5 },
+    { name: 'Yashasvi Jaiswal', role: 'batter', batting: 1.14, bowling: 0.5 },
+    { name: 'Virat Kohli', role: 'batter', batting: 1.2, bowling: 0.55 },
+    { name: 'Suryakumar Yadav', role: 'batter', batting: 1.19, bowling: 0.5 },
+    { name: 'Rishabh Pant', role: 'keeper', batting: 1.12, bowling: 0.5 },
+    { name: 'Hardik Pandya', role: 'allrounder', batting: 1.1, bowling: 1.04 },
+    { name: 'Ravindra Jadeja', role: 'allrounder', batting: 0.98, bowling: 1.08 },
+    { name: 'Axar Patel', role: 'allrounder', batting: 0.94, bowling: 1.08 },
+    { name: 'Kuldeep Yadav', role: 'bowler', batting: 0.68, bowling: 1.16 },
+    { name: 'Jasprit Bumrah', role: 'bowler', batting: 0.64, bowling: 1.2 },
+    { name: 'Arshdeep Singh', role: 'bowler', batting: 0.6, bowling: 1.13 },
   ],
 };
 
-export const HEATWAVE_XI: TeamDefinition = {
-  name: 'Heatwave XI',
+export const AUSTRALIA_XI: TeamDefinition = {
+  name: 'Australia',
+  code: 'AUS',
   players: [
-    { name: 'Kabir Shah', role: 'batter', batting: 1.14, bowling: 0.5 },
-    { name: 'Dhruv Kapoor', role: 'batter', batting: 1.12, bowling: 0.5 },
-    { name: 'Yash Malhotra', role: 'batter', batting: 1.16, bowling: 0.55 },
-    { name: 'Ananya Sengupta', role: 'keeper', batting: 1.06, bowling: 0.5 },
-    { name: 'Ritesh Choudhary', role: 'allrounder', batting: 1.04, bowling: 1.0 },
-    { name: 'Harsh Tiwari', role: 'allrounder', batting: 0.95, bowling: 1.08 },
-    { name: 'Meera Krishnan', role: 'allrounder', batting: 0.92, bowling: 1.04 },
-    { name: 'Vikram Gill', role: 'bowler', batting: 0.72, bowling: 1.16 },
-    { name: 'Sameer Qureshi', role: 'bowler', batting: 0.66, bowling: 1.12 },
-    { name: 'Surya Reddy', role: 'bowler', batting: 0.62, bowling: 1.1 },
-    { name: 'Tanmay Banerjee', role: 'bowler', batting: 0.58, bowling: 1.08 },
+    { name: 'Travis Head', role: 'batter', batting: 1.19, bowling: 0.6 },
+    { name: 'Mitchell Marsh', role: 'allrounder', batting: 1.14, bowling: 0.95 },
+    { name: 'Josh Inglis', role: 'keeper', batting: 1.1, bowling: 0.5 },
+    { name: 'Glenn Maxwell', role: 'allrounder', batting: 1.15, bowling: 1.0 },
+    { name: 'Marcus Stoinis', role: 'allrounder', batting: 1.06, bowling: 1.02 },
+    { name: 'Tim David', role: 'batter', batting: 1.11, bowling: 0.5 },
+    { name: 'Matthew Wade', role: 'keeper', batting: 0.96, bowling: 0.5 },
+    { name: 'Pat Cummins', role: 'bowler', batting: 0.82, bowling: 1.16 },
+    { name: 'Mitchell Starc', role: 'bowler', batting: 0.74, bowling: 1.17 },
+    { name: 'Adam Zampa', role: 'bowler', batting: 0.62, bowling: 1.15 },
+    { name: 'Josh Hazlewood', role: 'bowler', batting: 0.6, bowling: 1.16 },
+  ],
+};
+
+export const SOUTH_AFRICA_XI: TeamDefinition = {
+  name: 'South Africa',
+  code: 'SA',
+  players: [
+    { name: 'Quinton de Kock', role: 'keeper', batting: 1.16, bowling: 0.5 },
+    { name: 'Reeza Hendricks', role: 'batter', batting: 1.08, bowling: 0.5 },
+    { name: 'Aiden Markram', role: 'allrounder', batting: 1.12, bowling: 0.92 },
+    { name: 'Heinrich Klaasen', role: 'batter', batting: 1.2, bowling: 0.5 },
+    { name: 'David Miller', role: 'batter', batting: 1.15, bowling: 0.5 },
+    { name: 'Tristan Stubbs', role: 'batter', batting: 1.1, bowling: 0.6 },
+    { name: 'Marco Jansen', role: 'allrounder', batting: 0.88, bowling: 1.12 },
+    { name: 'Keshav Maharaj', role: 'bowler', batting: 0.74, bowling: 1.1 },
+    { name: 'Kagiso Rabada', role: 'bowler', batting: 0.7, bowling: 1.18 },
+    { name: 'Anrich Nortje', role: 'bowler', batting: 0.62, bowling: 1.15 },
+    { name: 'Tabraiz Shamsi', role: 'bowler', batting: 0.58, bowling: 1.12 },
+  ],
+};
+
+export const MI_XI: TeamDefinition = {
+  name: 'Mumbai Indians',
+  code: 'MI',
+  players: [
+    { name: 'Rohit Sharma', role: 'batter', batting: 1.17, bowling: 0.5 },
+    { name: 'Ishan Kishan', role: 'keeper', batting: 1.11, bowling: 0.5 },
+    { name: 'Suryakumar Yadav', role: 'batter', batting: 1.2, bowling: 0.5 },
+    { name: 'Tilak Varma', role: 'batter', batting: 1.12, bowling: 0.6 },
+    { name: 'Hardik Pandya', role: 'allrounder', batting: 1.1, bowling: 1.04 },
+    { name: 'Tim David', role: 'batter', batting: 1.1, bowling: 0.5 },
+    { name: 'Naman Dhir', role: 'allrounder', batting: 0.96, bowling: 0.88 },
+    { name: 'Mitchell Santner', role: 'allrounder', batting: 0.86, bowling: 1.12 },
+    { name: 'Trent Boult', role: 'bowler', batting: 0.66, bowling: 1.17 },
+    { name: 'Jasprit Bumrah', role: 'bowler', batting: 0.64, bowling: 1.2 },
+    { name: 'Deepak Chahar', role: 'bowler', batting: 0.72, bowling: 1.1 },
+  ],
+};
+
+export const CSK_XI: TeamDefinition = {
+  name: 'Chennai Super Kings',
+  code: 'CSK',
+  players: [
+    { name: 'Ruturaj Gaikwad', role: 'batter', batting: 1.16, bowling: 0.5 },
+    { name: 'Devon Conway', role: 'batter', batting: 1.14, bowling: 0.5 },
+    { name: 'Rachin Ravindra', role: 'allrounder', batting: 1.11, bowling: 0.94 },
+    { name: 'Shivam Dube', role: 'allrounder', batting: 1.14, bowling: 0.88 },
+    { name: 'Ravindra Jadeja', role: 'allrounder', batting: 1.0, bowling: 1.1 },
+    { name: 'MS Dhoni', role: 'keeper', batting: 1.08, bowling: 0.5 },
+    { name: 'Sam Curran', role: 'allrounder', batting: 0.95, bowling: 1.06 },
+    { name: 'Ravichandran Ashwin', role: 'allrounder', batting: 0.82, bowling: 1.12 },
+    { name: 'Noor Ahmad', role: 'bowler', batting: 0.62, bowling: 1.14 },
+    { name: 'Matheesha Pathirana', role: 'bowler', batting: 0.58, bowling: 1.18 },
+    { name: 'Khaleel Ahmed', role: 'bowler', batting: 0.6, bowling: 1.1 },
   ],
 };

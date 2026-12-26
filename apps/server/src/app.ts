@@ -18,7 +18,7 @@ import {
 } from '@krikbuzz/shared';
 import type { AppConfig } from './config.js';
 import type { Database } from './db/index.js';
-import { users } from './db/schema.js';
+import { matches, users } from './db/schema.js';
 import { AppError, isPgUniqueViolation } from './errors.js';
 import { AuthService } from './auth/service.js';
 import { createAuthGuards } from './auth/guards.js';
@@ -36,6 +36,7 @@ import type { PushService } from './push/service.js';
 import { isTrustedProxyAddress, resolveClientIp } from './security/clientIp.js';
 import { TurnstileVerifier } from './security/turnstile.js';
 import { CloudflareAccessVerifier } from './security/cloudflareAccess.js';
+import { answerLiveMatchQuestion, LiveCricketFeedService } from './feeds/liveCricket.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -50,6 +51,7 @@ export interface AppDependencies {
   push: PushService;
   limiter: SlidingWindowLimiter;
   llm: LlmClient | null;
+  liveFeed?: LiveCricketFeedService;
   turnstile?: TurnstileVerifier;
   cloudflareAccess?: CloudflareAccessVerifier;
   isLeader: () => boolean;
@@ -82,6 +84,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     new CloudflareAccessVerifier({
       teamDomain: config.CF_ACCESS_TEAM_DOMAIN,
       audience: config.CF_ACCESS_AUD,
+    });
+
+  const liveFeed =
+    deps.liveFeed ??
+    new LiveCricketFeedService({
+      onWarn: (msg) => app.log.warn(msg),
     });
 
   const app = Fastify({
@@ -278,6 +286,94 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     }
     return { user };
   });
+
+  // ---- Real Live Cricket Scores (ESPNcricinfo RSS) ----
+  app.get<{ Querystring: { refresh?: string } }>('/api/live-scores', async (req) => {
+    const clientIp = resolveClientIp(req, config);
+    const force = req.query.refresh === '1';
+    if (force) {
+      const rl = await deps.limiter.check(`live-scores:refresh:${clientIp}`, 6, 60_000);
+      if (!rl.allowed) {
+        return liveFeed.getLiveScores(false);
+      }
+    }
+    return liveFeed.getLiveScores(force);
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { refresh?: string } }>(
+    '/api/live-scores/:id',
+    async (req) => {
+      const clientIp = resolveClientIp(req, config);
+      const force = req.query.refresh === '1';
+      let allowForce = force;
+      if (force) {
+        const rl = await deps.limiter.check(`live-scores:refresh:${clientIp}`, 6, 60_000);
+        if (!rl.allowed) allowForce = false;
+      }
+
+      const detail = await liveFeed.getLiveMatchDetail(req.params.id, allowForce);
+      if (!detail) {
+        throw new AppError(404, 'not_found', 'Live match not found');
+      }
+
+      // Ensure a backing row exists so real persisted Fan Chat & WebSocket rooms work for this live match.
+      await deps.db
+        .insert(matches)
+        .values({
+          id: detail.chatMatchId,
+          title: `${detail.match.teamA} vs ${detail.match.teamB}`,
+          teamA: detail.match.teamA,
+          teamB: detail.match.teamB,
+          formatOvers: 20,
+          status: detail.match.status,
+          isSimulated: false,
+          config: {
+            teamAPlayers: [],
+            teamBPlayers: [],
+            series: detail.match.source,
+          },
+          liveCycle: 1,
+          liveInnings: 1,
+          liveOver: 0,
+          liveOverStarted: false,
+          lastSeq: 0,
+        })
+        .onConflictDoNothing();
+
+      return detail;
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/live-scores/:id/ask',
+    { preHandler: [optionalAuth] },
+    async (req) => {
+      const clientIp = resolveClientIp(req, config);
+      const rlKey = req.authUser ? `live-ask:u:${req.authUser.sub}` : `live-ask:ip:${clientIp}`;
+      const rl = await deps.limiter.check(rlKey, 20, 60_000);
+      if (!rl.allowed) {
+        throw new AppError(429, 'rate_limited', 'Too many questions. Wait a moment and ask again.', {
+          retryAfter: rl.retryAfterSec,
+        });
+      }
+
+      if (!req.authUser) {
+        await turnstile.verify(turnstile.extractToken(req), 'ask', clientIp);
+      }
+
+      const parsed = askQuestionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new AppError(400, 'validation_error', parseZodError(parsed.error));
+      }
+
+      const detail = await liveFeed.getLiveMatchDetail(req.params.id, false);
+      if (!detail) {
+        throw new AppError(404, 'not_found', 'Live match not found');
+      }
+
+      return answerLiveMatchQuestion(parsed.data.question, detail);
+    },
+  );
 
   // ---- Matches & Balls ----
   app.get('/api/matches', async () => {

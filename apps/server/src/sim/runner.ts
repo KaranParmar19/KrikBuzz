@@ -22,7 +22,7 @@ import {
   type SimState,
 } from './engine.js';
 import { createRng, type Rng } from './rng.js';
-import { HEATWAVE_XI, MONSOON_XI } from './teams.js';
+import { AUSTRALIA_XI, INDIA_XI } from './teams.js';
 
 export interface SimRunnerDeps {
   db: Database;
@@ -100,8 +100,8 @@ export class SimulatorRunner {
       match.formatOvers,
       cycleBalls,
       rng,
-      MONSOON_XI,
-      HEATWAVE_XI,
+      INDIA_XI,
+      AUSTRALIA_XI,
     );
 
     this.state = state;
@@ -347,8 +347,8 @@ export class SimulatorRunner {
       .orderBy(asc(balls.seq));
 
     const cycleBalls = cycleRows.map(rowToBallMessage);
-    const battingTeam = innings === 1 ? MONSOON_XI.name : HEATWAVE_XI.name;
-    const bowlingTeam = innings === 1 ? HEATWAVE_XI.name : MONSOON_XI.name;
+    const battingTeam = innings === 1 ? INDIA_XI.name : AUSTRALIA_XI.name;
+    const bowlingTeam = innings === 1 ? AUSTRALIA_XI.name : INDIA_XI.name;
     const target =
       innings === 2
         ? cycleBalls.filter((b) => b.innings === 1).reduce((s, b) => s + b.runs.total, 0) + 1
@@ -453,8 +453,8 @@ export class SimulatorRunner {
             nextCycle,
             match.formatOvers,
             rng,
-            MONSOON_XI,
-            HEATWAVE_XI,
+            INDIA_XI,
+            AUSTRALIA_XI,
           );
           await this.deps.db
             .update(matches)

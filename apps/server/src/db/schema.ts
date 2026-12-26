@@ -30,6 +30,10 @@ export const users = pgTable('users', {
 export interface MatchConfig {
   teamAPlayers: string[];
   teamBPlayers: string[];
+  teamACode?: string;
+  teamBCode?: string;
+  series?: string;
+  venue?: string;
   seed?: number;
 }
 
