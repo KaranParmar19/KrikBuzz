@@ -15,8 +15,9 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "vitest run packages/shared apps/server/src",
+    "test": "vitest run packages/shared apps/server/src apps/web/src",
     "test:contract": "vitest run apps/server/test/contract",
+    "test:e2e": "node scripts/e2e.mjs",
     "loadtest": "tsx scripts/loadtest.ts",
     "contract:check": "tsx scripts/contract-check.ts"
   },
@@ -28,9 +29,16 @@
     "cross-env": "^7.0.3",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.4.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
-    "vitest": "^2.1.8"
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.9"
+    }
   }
 }
