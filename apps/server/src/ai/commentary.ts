@@ -217,7 +217,7 @@ export class CommentaryBatcher {
         out.set(item.seq, {
           ballSeq: item.seq,
           text: clean,
-          source: 'ai',
+          source: this.llm.providerName === 'fake' ? 'template' : 'ai',
         });
       }
     } catch (err) {

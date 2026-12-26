@@ -45,6 +45,10 @@ export class LeaderElector {
     return this.isLeaderFlag;
   }
 
+  async currentLeader(): Promise<string | null> {
+    return this.redis ? this.redis.get(LEASE_KEY) : this.instanceId;
+  }
+
   async start(): Promise<void> {
     this.stopped = false;
     if (!this.redis) {

@@ -105,7 +105,7 @@ export class InningsSummaryService {
         return fallback;
       }
 
-      return { headline, highlights, source: 'ai' };
+      return { headline, highlights, source: this.llm.providerName === 'fake' ? 'template' : 'ai' };
     } catch (err) {
       this.onWarn?.(`Summary LLM failed; using fallback: ${err instanceof Error ? err.message : String(err)}`);
       return fallback;

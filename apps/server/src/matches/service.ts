@@ -13,6 +13,20 @@ import { balls, inningsSummaries, matches } from '../db/schema.js';
 import { rowToBallMessage } from '../db/mappers.js';
 import { AppError } from '../errors.js';
 
+// The delivery records who faced the ball. The scoreboard shows who faces the next one.
+export function creaseAfter(ball: BallMessage, order: string[]) {
+  let { batter, nonStriker } = ball;
+  if (ball.wicket) {
+    const incoming = order[ball.score.wickets + 1] ?? '';
+    if (ball.wicket.playerOut === batter) batter = incoming;
+    else nonStriker = incoming;
+  }
+  const penalty = ball.runs.extraType === 'wide' || ball.runs.extraType === 'noball' ? 1 : 0;
+  const changeEnds = (ball.runs.total - penalty) % 2 === 1;
+  const endOfOver = ball.legal && ball.ball === 6;
+  return changeEnds !== endOfOver ? [nonStriker, batter] : [batter, nonStriker];
+}
+
 export class MatchService {
   constructor(private readonly db: Database) {}
 
@@ -25,7 +39,7 @@ export class MatchService {
         const lastRows = await this.db
           .select({ score: balls.score })
           .from(balls)
-          .where(and(eq(balls.matchId, row.id), eq(balls.seq, Number(row.lastSeq))))
+          .where(and(eq(balls.matchId, row.id), eq(balls.cycle, row.liveCycle), eq(balls.seq, Number(row.lastSeq))))
           .limit(1);
         if (lastRows[0]) score = lastRows[0].score;
       }
@@ -60,7 +74,7 @@ export class MatchService {
       const lastRows = await this.db
         .select({ score: balls.score })
         .from(balls)
-        .where(and(eq(balls.matchId, matchId), eq(balls.seq, Number(row.lastSeq))))
+        .where(and(eq(balls.matchId, matchId), eq(balls.cycle, row.liveCycle), eq(balls.seq, Number(row.lastSeq))))
         .limit(1);
       if (lastRows[0]) score = lastRows[0].score;
     }
@@ -176,8 +190,14 @@ export class MatchService {
       };
     }
 
-    const strikerName = lastBall?.batter ?? null;
-    const nonStrikerName = lastBall?.nonStriker ?? null;
+    const order = activeInnings === 1 ? row.config.teamAPlayers : row.config.teamBPlayers;
+    const [strikerName, nonStrikerName] = lastBall ? creaseAfter(lastBall, order) : order;
+    const atCrease = (name?: string) => {
+      if (!name) return null;
+      return activeCard.batters.find((b) => b.name === name) ?? {
+        name, runs: 0, balls: 0, fours: 0, sixes: 0, strikeRate: 0, out: false, dismissal: null,
+      };
+    };
     const bowlerName = lastBall?.bowler ?? null;
 
     return {
@@ -197,10 +217,8 @@ export class MatchService {
       predictionWindow,
       scorecard,
       thisOver: overEntry?.pips ?? [],
-      striker: strikerName ? (activeCard.batters.find((b) => b.name === strikerName) ?? null) : null,
-      nonStriker: nonStrikerName
-        ? (activeCard.batters.find((b) => b.name === nonStrikerName) ?? null)
-        : null,
+      striker: atCrease(strikerName),
+      nonStriker: atCrease(nonStrikerName),
       currentBowler: bowlerName
         ? (activeCard.bowlers.find((b) => b.name === bowlerName) ?? null)
         : null,

@@ -40,8 +40,20 @@ export async function seedInitialData(db: Database, config: AppConfig): Promise<
       .onConflictDoNothing();
   }
 
-  // Seed admin user from env (idempotent; updates role if already present with same email).
+  // A public deploy must never promote a pre-existing fan or reuse the demo admin.
   const adminEmail = config.ADMIN_EMAIL.toLowerCase();
+  const publicDeploy =
+    (config.NODE_ENV === 'production' || config.FLY_MACHINE_ID) && !config.KB_LOCAL_DEMO;
+  if (publicDeploy) {
+    const demo = await db
+      .select({ role: users.role })
+      .from(users)
+      .where(eq(users.email, 'admin@krikbuzz.local'))
+      .limit(1);
+    if (demo[0]?.role === 'admin') {
+      throw new Error('Local demo admin detected. Use a dedicated production database.');
+    }
+  }
   const existingAdmin = await db
     .select({ id: users.id, role: users.role })
     .from(users)
@@ -60,6 +72,8 @@ export async function seedInitialData(db: Database, config: AppConfig): Promise<
       })
       .onConflictDoNothing();
   } else if (existingAdmin[0]?.role !== 'admin') {
+    if (publicDeploy)
+      throw new Error('ADMIN_EMAIL already belongs to a fan. Choose a separate admin email.');
     await db.update(users).set({ role: 'admin' }).where(eq(users.email, adminEmail));
   }
 }

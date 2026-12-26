@@ -177,6 +177,11 @@ export class SimulatorRunner {
           if (!matchRow) {
             throw new AppError(404, 'not_found', 'Match not found');
           }
+          if (matchRow.live_cycle !== state.cycle) {
+            this.state = null;
+            this.rng = null;
+            throw new AppError(409, 'cycle_changed', 'A new match has started. Try again.');
+          }
 
           const nextSeq = Number(matchRow.last_seq) + 1;
 

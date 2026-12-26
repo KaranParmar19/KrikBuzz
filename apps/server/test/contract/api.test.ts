@@ -37,6 +37,8 @@ describe('Krikbuzz Live contract suite', () => {
   let fanToken = '';
   let fan2Token = '';
   let adminToken = '';
+  let leader = true;
+  let redisReady = true;
 
   beforeAll(async () => {
     const config = loadConfig({
@@ -109,7 +111,7 @@ describe('Krikbuzz Live contract suite', () => {
     });
 
     app = await buildApp({
-      config,
+      config: { ...config, FLY_MACHINE_ID: 'aa1100' },
       db: dbHandle.db,
       auth,
       matches: matchService,
@@ -121,7 +123,9 @@ describe('Krikbuzz Live contract suite', () => {
       push: pushService,
       limiter,
       llm,
-      isLeader: () => true,
+      isLeader: () => leader,
+      currentLeader: async () => 'bb2200',
+      redisReady: () => redisReady,
       busMode: 'memory',
       checkDb: async () => true,
       logger: false,
@@ -132,7 +136,7 @@ describe('Krikbuzz Live contract suite', () => {
     const addr = await app.listen({ port: 0, host: '127.0.0.1' });
     baseUrl = addr;
     wsBase = addr.replace(/^http/, 'ws');
-  });
+  }, 90_000); // Includes first-boot schema creation on a cold PostgreSQL instance.
 
   afterAll(async () => {
     await hub?.close();
@@ -158,6 +162,17 @@ describe('Krikbuzz Live contract suite', () => {
     const res = await api('/api/health');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok' });
+  });
+
+  it('marks a disconnected replica unready while keeping liveness independent', async () => {
+    expect((await api('/api/ready')).status).toBe(200);
+    redisReady = false;
+    try {
+      expect((await api('/api/ready')).status).toBe(503);
+      expect((await api('/api/health')).status).toBe(200);
+    } finally {
+      redisReady = true;
+    }
   });
 
   it('handles signup, duplicate email, login, and bad password', async () => {
@@ -211,6 +226,23 @@ describe('Krikbuzz Live contract suite', () => {
       body: JSON.stringify({ action: 'step', count: 1 }),
     });
     expect(fanRes.status).toBe(403);
+  });
+
+  it('routes an admin command to the Fly leader once before any delivery is made', async () => {
+    const path = '/api/matches/demo/simulate';
+    const headers = { Authorization: `Bearer ${adminToken}` };
+    const options = { method: 'POST', headers, body: JSON.stringify({ action: 'step' }) };
+    leader = false;
+    try {
+      const res = await api(path, options);
+      expect(res.headers.get('fly-replay')).toBe('instance=bb2200');
+      const retry = await api(path, { ...options, headers: { ...headers, 'fly-replay-src': 'instance=aa1100' } });
+      expect(retry.status).toBe(503);
+      expect(retry.headers.has('fly-replay')).toBe(false);
+      expect((await api('/api/matches/demo')).body.latestSeq).toBe(0);
+    } finally {
+      leader = true;
+    }
   });
 
   it('predicts before over starts, rejects invalid/double/locked, and scores 10/3/0 accurately', async () => {
