@@ -25,10 +25,7 @@ function getInitialTheme(): 'dark' | 'light' {
   } catch {
     // Ignore storage error.
   }
-  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-    return 'light';
-  }
-  return 'dark';
+  return 'light';
 }
 
 function NotFoundPage() {
@@ -57,7 +54,7 @@ function Shell() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0E1512' : '#F6F3EA');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B1225' : '#FAF8F1');
     try {
       window.localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -66,7 +63,10 @@ function Shell() {
   }, [theme]);
 
   const matchRoute = /^\/m\/([^/]+)/.exec(location.pathname);
-  const matchId = matchRoute?.[1];
+  const matchId = location.pathname === '/' ? 'demo' : matchRoute?.[1];
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname, location.search]);
 
   return (
     <>
@@ -79,23 +79,17 @@ function Shell() {
         matchId={matchId}
       />
       <Routes>
-        <Route path="/" element={<MatchListPage />} />
-        <Route path="/m/:id" element={<MatchCentrePage />} />
+        <Route path="/" element={<MatchCentrePage />} />
+        <Route path="/matches" element={<MatchListPage />} />
+        <Route path="/m/:id" element={<MatchCentrePage key={matchId} />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-      <footer
-        style={{
-          maxWidth: 1200,
-          margin: '32px auto 24px',
-          padding: '0 16px',
-          color: 'var(--muted)',
-          fontSize: '0.85rem',
-        }}
-      >
-        Krikbuzz Live · Demo match uses fictional teams (Monsoon XI vs Heatwave XI).
+      <footer className="site-footer">
+        <Link to="/matches">All matches</Link>
+        <span>Demo matches use fictional teams and players.</span>
       </footer>
     </>
   );

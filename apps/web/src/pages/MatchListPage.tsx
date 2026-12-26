@@ -1,3 +1,4 @@
+import { Scoreboard } from '../components/Scoreboard';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -18,10 +19,8 @@ export function MatchListPage() {
   return (
     <main id="main-content" className={styles.page}>
       <div className={styles.intro}>
-        <h1 className={styles.title}>Live match centre</h1>
-        <p className={styles.subtitle}>
-          Real-time ball-by-ball scoreboards, over predictions, fan chat, and grounded Q&amp;A.
-        </p>
+        <p className="kicker">Krikbuzz Live</p>
+        <h1 className={styles.title}>Matches</h1>
       </div>
 
       {matchesQuery.isLoading ? (
@@ -33,7 +32,11 @@ export function MatchListPage() {
           <p className="alert-error" style={{ marginBottom: 12 }}>
             Could not reach Krikbuzz right now. Check your connection and try again.
           </p>
-          <button type="button" className="btn btn-primary" onClick={() => void matchesQuery.refetch()}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void matchesQuery.refetch()}
+          >
             Retry now
           </button>
         </div>
@@ -43,23 +46,11 @@ export function MatchListPage() {
         <div className={styles.grid}>
           {matchesQuery.data.matches.map((m) => (
             <Link key={m.id} to={`/m/${m.id}`} className={styles.card}>
-              <div className={styles.cardTop}>
-                <span className={styles.liveLabel}>
-                  <span className={styles.liveDot} aria-hidden="true" />
-                  Live
-                </span>
-                {m.isSimulated && <span className={styles.simTag}>Simulated demo match</span>}
+              <Scoreboard detail={m} score={m.score} status={m.status} />
+              <div className={styles.foot}>
+                <b>{m.title}</b>
+                <span>Follow live &nbsp;→</span>
               </div>
-              <h2 className={styles.matchName}>{m.title}</h2>
-              <div className={`${styles.score} tabular`}>
-                {m.score ? `${m.score.runs}/${m.score.wickets}` : '0/0'}{' '}
-                <span className={styles.meta}>({m.score?.overs ?? '0.0'} ov)</span>
-              </div>
-              <p className={`${styles.meta} tabular`}>
-                {m.score?.battingTeam ?? m.teamA} batting · CRR{' '}
-                {m.score ? m.score.runRate.toFixed(2) : '0.00'} · {m.formatOvers}-over format
-              </p>
-              <span className={`btn btn-primary ${styles.cta}`}>Open match centre</span>
             </Link>
           ))}
         </div>

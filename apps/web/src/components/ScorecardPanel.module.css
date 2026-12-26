@@ -82,3 +82,65 @@
   color: var(--muted);
   line-height: 1.6;
 }
+
+.wrap {
+  padding-top: 15px;
+}
+.wrap section {
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+}
+.summaryCard {
+  border: 0;
+  border-left: 4px solid var(--blue);
+  border-radius: 0;
+  font: 1rem/1.45 var(--copy);
+}
+.summaryTitle {
+  font-size: 1.55rem;
+}
+.table {
+  font-size: 1rem;
+  min-width: 0;
+}
+.table caption {
+  font-size: 1.75rem;
+  padding: 11px 15px 14px;
+  background: var(--navy);
+  color: #fff9ed;
+  border-radius: 8px 8px 0 0;
+}
+.table td {
+  padding: 11px 8px 9px;
+}
+.table tbody tr:hover {
+  background: var(--raised);
+}
+.table th {
+  font-size: 0.94rem;
+}
+.metaRow,
+.fowList {
+  font-size: 0.96rem;
+  color: var(--text);
+}
+.fowList {
+  font-family: var(--copy);
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
+@media (max-width: 580px) {
+  .table td,
+  .table th {
+    padding: 7px 3px;
+    font-size: 0.88rem;
+  }
+  .table caption {
+    font-size: 1.42rem;
+  }
+  .dismissal {
+    font-size: 0.78rem;
+  }
+}

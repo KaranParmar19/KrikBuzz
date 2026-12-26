@@ -70,3 +70,81 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+.heading {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 800;
+}
+.desc {
+  font: 1.08rem/1.5 var(--copy);
+}
+.suggestions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin: 10px 0;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 8px;
+  padding: 12px 14px;
+  font-size: 1rem;
+  background: var(--bg);
+  border-color: var(--border-subtle);
+}
+.chip span {
+  font-size: 1.25rem;
+  color: var(--accent);
+}
+.chip:hover {
+  border-color: var(--blue);
+  background: var(--turf-bg);
+}
+.answerCard {
+  background: var(--turf-bg);
+  border: 0;
+  border-left: 4px solid var(--blue);
+  border-radius: 0;
+  padding: 20px;
+  font: 1.15rem/1.55 var(--copy);
+}
+.answerMeta {
+  font-family: var(--font-body);
+}
+@media (max-width: 540px) {
+  .suggestions {
+    grid-template-columns: 1fr;
+  }
+  .chip {
+    padding: 6px 10px;
+  }
+  .form {
+    flex-wrap: wrap;
+  }
+  .inputGrow {
+    flex-basis: 100%;
+  }
+  .form button:last-child {
+    flex: 1;
+  }
+}
+
+@media (max-width: 540px) {
+  .wrap {
+    gap: 7px;
+  }
+  .desc {
+    font-size: 1rem;
+  }
+  .suggestions {
+    margin: 4px 0;
+    gap: 6px;
+  }
+  .chip {
+    font-size: 0.94rem;
+    min-height: 40px;
+  }
+}

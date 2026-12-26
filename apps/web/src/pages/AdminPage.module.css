@@ -40,3 +40,51 @@
   font-size: 1.55rem;
   font-weight: 700;
 }
+
+.page {
+  max-width: 1060px;
+}
+.mast {
+  background: var(--navy);
+  padding: 28px;
+  border-radius: 14px;
+  color: white;
+}
+.mast p,
+.mast a {
+  color: var(--yellow);
+}
+.title {
+  font-size: clamp(36px, 5vw, 62px);
+  font-weight: 900;
+  margin-bottom: 10px;
+}
+.statItem {
+  border: 0;
+  border-top: 3px solid var(--blue);
+  background: transparent;
+  border-radius: 0;
+}
+.statValue {
+  font-size: 1.9rem;
+  overflow-wrap: anywhere;
+}
+.statLabel {
+  font-weight: 600;
+  font-size: 1rem;
+}
+.page input {
+  accent-color: var(--accent);
+}
+.page h2,
+.page h3 {
+  font-family: var(--font-body);
+}
+@media (max-width: 560px) {
+  .statsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .btnRow button {
+    flex: auto;
+  }
+}

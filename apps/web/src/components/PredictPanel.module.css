@@ -42,7 +42,9 @@
   border-radius: var(--radius-sm);
   background: var(--raised);
   text-align: center;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
 }
 
 .bucketOption:hover {
@@ -132,4 +134,91 @@
 
 .feedback {
   margin-top: var(--space-2);
+}
+
+.heading {
+  font-size: clamp(1.9rem, 3.5vw, 2.7rem);
+  font-weight: 800;
+}
+.headingRow {
+  margin: 6px 0 14px;
+}
+.meta {
+  font-size: 1rem;
+}
+.bucketOption {
+  cursor: pointer;
+  min-height: 90px;
+}
+.bucketLabel {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+.bucketOption:focus-within {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.bucketSelected {
+  background: var(--navy);
+  color: var(--yellow);
+}
+.bucketSelected .bucketHint {
+  color: white;
+}
+.preview,
+.podium {
+  display: flex;
+  gap: 6px;
+  margin: 20px 0;
+  align-items: end;
+}
+.preview span,
+.podium > div {
+  flex: 1;
+  min-width: 0;
+  background: var(--raised);
+  padding: 18px 4px;
+  border-radius: 8px;
+  text-align: center;
+}
+.preview span {
+  font: 800 clamp(1.5rem, 3vw, 2.25rem) var(--font-display);
+}
+.preview small {
+  font: 600 0.84rem var(--font-body);
+}
+.podium > div {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.podium b {
+  font: 900 2.25rem var(--font-display);
+}
+.podium > div:first-child {
+  order: 2;
+  background: var(--navy);
+  color: white;
+  padding: 28px 4px;
+}
+.podium > div:first-child b {
+  color: var(--yellow);
+}
+.podium > div:nth-child(3) {
+  order: 3;
+  padding: 10px 4px;
+}
+.lbTable td {
+  overflow-wrap: anywhere;
+  max-width: 30vw;
+}
+@media (max-width: 520px) {
+  .preview small {
+    display: block;
+  }
+  .lbTable th,
+  .lbTable td {
+    padding: 6px 4px;
+    font-size: 0.9rem;
+  }
 }

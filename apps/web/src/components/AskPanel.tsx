@@ -54,15 +54,16 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
     setSpeechSupported(Boolean(getSpeechCtor()));
   }, []);
 
-  const submitQuestion = async (q: string) => {
+  const submitQuestion = async (q: string, voice = false) => {
     const trimmed = q.trim();
     if (trimmed.length < 3 || busy) return;
+    setResult(null);
     setBusy(true);
     setError(null);
     try {
       const res = await api.ask(matchId, trimmed);
       setResult({ ...res, oversLabel: currentOvers });
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && listening) {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && voice) {
         const utter = new SpeechSynthesisUtterance(res.answer);
         utter.lang = 'en-IN';
         window.speechSynthesis.speak(utter);
@@ -93,7 +94,7 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
       const transcript = ev.results[0]?.[0]?.transcript ?? '';
       if (transcript) {
         setQuestion(transcript);
-        void submitQuestion(transcript);
+        void submitQuestion(transcript, true);
       }
     };
     rec.onerror = () => {
@@ -107,16 +108,18 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
   return (
     <section className={`panel ${styles.wrap}`} aria-labelledby="ask-heading">
       <h2 id="ask-heading" className={styles.heading}>
-        Ask the match
+        Ask Krikbuzz
       </h2>
       <p className={styles.desc}>
-        Answers come strictly from stored ball data. Questions outside this match are refused.
+        Ask about the players, score or a turning point. Answers use the deliveries recorded in this
+        match.
       </p>
 
       <div className={styles.suggestions} role="group" aria-label="Suggested questions">
         {SUGGESTED_QUESTIONS.map((q) => (
           <button
             key={q}
+            disabled={busy}
             type="button"
             className={styles.chip}
             onClick={() => {
@@ -124,7 +127,7 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
               void submitQuestion(q);
             }}
           >
-            {q}
+            {q} <span aria-hidden="true">↗</span>
           </button>
         ))}
       </div>
@@ -139,7 +142,9 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
             maxLength={300}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
+            onFocus={(e) =>
+              e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+            }
             placeholder="Who hit the most sixes?"
           />
         </div>

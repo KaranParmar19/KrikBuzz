@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PREDICTION_BUCKETS,
@@ -27,6 +27,7 @@ export function PredictPanel({
   liveLeaderboard,
   lastOverResult,
 }: PredictPanelProps) {
+  const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<PredictionBucket>('6-10');
@@ -66,6 +67,14 @@ export function PredictPanel({
     },
   });
 
+  useEffect(() => {
+    setFeedback(null);
+  }, [cycle, predictionWindow?.innings, predictionWindow?.over]);
+  useEffect(() => {
+    if (!user || !lastOverResult) return;
+    void queryClient.invalidateQueries({ queryKey: ['predictions', matchId, user.id] });
+    void queryClient.invalidateQueries({ queryKey: ['leaderboard', matchId, user.id] });
+  }, [lastOverResult, matchId, queryClient, user]);
   const currentPick =
     predictionWindow &&
     myPredsQuery.data?.predictions.find(
@@ -95,11 +104,13 @@ export function PredictPanel({
     });
   };
 
-  const leaderboard = liveLeaderboard.length > 0 ? liveLeaderboard : (lbQuery.data?.leaderboard ?? []);
+  const leaderboard =
+    liveLeaderboard.length > 0 ? liveLeaderboard : (lbQuery.data?.leaderboard ?? []);
 
   return (
     <div className={styles.wrap}>
       <section className="panel" aria-labelledby="predict-heading">
+        <p className="kicker">Next over prediction</p>
         <div className={styles.headingRow}>
           <h2 id="predict-heading" className={styles.heading}>
             {predictionWindow
@@ -119,9 +130,21 @@ export function PredictPanel({
         {!user ? (
           <div style={{ marginTop: 12 }}>
             <p className={styles.meta} style={{ marginBottom: 12 }}>
-              Exact bucket scores 10 points. Adjacent bucket scores 3 points.
+              Pick a range before the first ball. Earn 10 points for a direct hit or 3 for the next
+              closest range.
             </p>
-            <Link to="/login" className="btn btn-primary">
+            <div className={styles.preview}>
+              {PREDICTION_BUCKETS.map((bucket) => (
+                <span key={bucket}>
+                  {bucket} <small>runs</small>
+                </span>
+              ))}
+            </div>
+            <Link
+              to="/login"
+              state={{ from: location.pathname + location.search }}
+              className="btn btn-primary"
+            >
               Log in to predict
             </Link>
           </div>
@@ -195,6 +218,25 @@ export function PredictPanel({
       </section>
 
       <section className="panel" aria-label="Prediction leaderboard">
+        {leaderboard.length > 0 && (
+          <>
+            <h2 className="section-title">Leaderboard</h2>
+            <div className={styles.podium}>
+              {leaderboard.slice(0, 3).map((entry) => (
+                <div key={entry.userId}>
+                  <b>#{entry.rank}</b>
+                  <strong>{entry.name}</strong>
+                  <span>{entry.points} pts</span>
+                </div>
+              ))}
+            </div>
+            {lbQuery.data?.me && (
+              <p className={styles.meta}>
+                Your rank <strong>#{lbQuery.data.me.rank}</strong> · {lbQuery.data.me.points} points
+              </p>
+            )}
+          </>
+        )}
         {lbQuery.isLoading && leaderboard.length === 0 ? (
           <p className={styles.empty} role="status">
             Loading leaderboard...
@@ -214,7 +256,7 @@ export function PredictPanel({
           </>
         ) : (
           <table className={styles.lbTable}>
-            <caption>Leaderboard</caption>
+            <caption className="sr-only">Leaderboard</caption>
             <thead>
               <tr>
                 <th scope="col">#</th>
@@ -242,6 +284,33 @@ export function PredictPanel({
           </table>
         )}
       </section>
+      {!!myPredsQuery.data?.predictions.length && (
+        <section className="panel">
+          <h2 className="section-title">Your picks</h2>
+          <table className={styles.lbTable}>
+            <thead>
+              <tr>
+                <th>Match</th>
+                <th>Innings · Over</th>
+                <th>Runs</th>
+                <th>Pts</th>
+              </tr>
+            </thead>
+            <tbody>
+              {myPredsQuery.data.predictions.slice(0, 10).map((p) => (
+                <tr key={p.id}>
+                  <td>{p.cycle}</td>
+                  <td>
+                    {p.innings} · {p.over + 1}
+                  </td>
+                  <td>{p.bucket}</td>
+                  <td>{p.points ?? 'Pending'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </div>
   );
 }

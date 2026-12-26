@@ -57,7 +57,11 @@ export function AdminPage() {
 
   return (
     <main id="main-content" className={styles.page}>
-      <h1 className={styles.title}>Simulator controls</h1>
+      <div className={styles.mast}>
+        <p className="kicker">Match administration</p>
+        <h1 className={styles.title}>Simulator controls</h1>
+        <Link to="/">Watch match →</Link>
+      </div>
 
       {statsQuery.isLoading ? (
         <div className="panel" role="status">
@@ -82,13 +86,21 @@ export function AdminPage() {
             <div className={`${styles.statValue} tabular`}>{stats.connections.demoAggregate}</div>
           </div>
         </section>
-      ) : null}
+      ) : (
+        <div role="alert" className="alert-error">
+          Unable to load match stats.{' '}
+          <button className="btn" onClick={() => void statsQuery.refetch()}>
+            Retry
+          </button>
+        </div>
+      )}
 
       <section className="panel">
         <h2 style={{ fontSize: '1.35rem', marginBottom: 12 }}>Playback</h2>
         <div className={styles.btnRow} style={{ marginBottom: 16 }}>
           <button
             type="button"
+            disabled={simMutation.isPending}
             className="btn btn-primary"
             onClick={() => simMutation.mutate({ action: 'step', count: 1 })}
           >
@@ -96,19 +108,31 @@ export function AdminPage() {
           </button>
           <button
             type="button"
+            disabled={simMutation.isPending}
             className="btn"
             onClick={() => simMutation.mutate({ action: 'step', count: 6 })}
           >
             Bowl 6 balls
           </button>
-          <button type="button" className="btn" onClick={() => simMutation.mutate({ action: 'pause' })}>
+          <button
+            type="button"
+            disabled={simMutation.isPending}
+            className="btn"
+            onClick={() => simMutation.mutate({ action: 'pause' })}
+          >
             Pause (60s max)
           </button>
-          <button type="button" className="btn" onClick={() => simMutation.mutate({ action: 'resume' })}>
+          <button
+            type="button"
+            disabled={simMutation.isPending}
+            className="btn"
+            onClick={() => simMutation.mutate({ action: 'resume' })}
+          >
             Resume
           </button>
           <button
             type="button"
+            disabled={simMutation.isPending}
             className="btn"
             onClick={() => simMutation.mutate({ action: 'new_cycle' })}
           >
@@ -129,6 +153,7 @@ export function AdminPage() {
           />
           <button
             type="button"
+            disabled={simMutation.isPending}
             className="btn"
             onClick={() => simMutation.mutate({ action: 'speed', intervalMs })}
           >
@@ -142,6 +167,7 @@ export function AdminPage() {
             <button
               key={outcome}
               type="button"
+              disabled={simMutation.isPending}
               className="btn"
               onClick={() => simMutation.mutate({ action: 'step', count: 1, force: outcome })}
             >
@@ -151,7 +177,11 @@ export function AdminPage() {
         </div>
 
         {message && (
-          <div className="alert-success" style={{ marginTop: 14 }} role="status">
+          <div
+            className={simMutation.isError ? 'alert-error' : 'alert-success'}
+            style={{ marginTop: 14 }}
+            role="status"
+          >
             {message}
           </div>
         )}

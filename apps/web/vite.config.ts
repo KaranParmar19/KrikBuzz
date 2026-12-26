@@ -11,12 +11,14 @@ export default defineConfig({
       filename: 'sw.ts',
       registerType: 'autoUpdate',
       injectRegister: 'auto',
+      injectManifest: { globPatterns: ['**/*.{js,css,html,webp,woff2,svg}'] },
       manifest: {
         name: 'Krikbuzz Live',
         short_name: 'Krikbuzz',
-        description: 'Real-time cricket match centre with ball-by-ball updates, predictions, chat, and grounded match Q&A.',
-        theme_color: '#0E1512',
-        background_color: '#0E1512',
+        description:
+          'Real-time cricket match centre with ball-by-ball updates, predictions, chat, and grounded match Q&A.',
+        theme_color: '#0B1535',
+        background_color: '#0B1535',
         display: 'standalone',
         start_url: '/',
         lang: 'en-IN',

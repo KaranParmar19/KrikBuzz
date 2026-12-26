@@ -1,82 +1,73 @@
-/* Design tokens verified with antislop-human contrast-check.py (see DESIGN.md). */
-
-:root,
-[data-theme='dark'] {
-  color-scheme: dark;
-  --bg: #0e1512;
-  --surface: #16201b;
-  --raised: #1e2a24;
-  --border: #6b7f75;
-  --border-subtle: #28362f;
-  --text: #f2efe6;
-  --muted: #a9b3ac;
-  --turf: #5fd08b;
-  --turf-bg: #153222;
-  --accent: #ff5a4e;
-  --accent-btn: #ff5a4e;
-  --accent-btn-hover: #ff7369;
-  --accent-ink: #0e1512;
-  --accent-bg: #361816;
-  --focus-ring: #f2efe6;
-  --shadow-sticky: 0 8px 24px rgba(0, 0, 0, 0.48);
-
-  --pip-dot-bg: #26342d;
-  --pip-dot-fg: #f2efe6;
-  --pip-run-bg: #1e2a24;
-  --pip-run-fg: #f2efe6;
-  --pip-four-bg: #1b432b;
-  --pip-four-fg: #f2efe6;
-  --pip-six-bg: #5fd08b;
-  --pip-six-fg: #0e1512;
-  --pip-wicket-bg: #ff5a4e;
-  --pip-wicket-fg: #0e1512;
-  --pip-extra-bg: #2f3b35;
-  --pip-extra-fg: #f2efe6;
-
-  --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
-  --font-body: 'Hind', system-ui, -apple-system, sans-serif;
-
-  --radius-sm: 4px;
-  --radius-md: 10px;
+:root {
+  color-scheme: light;
+  --bg: #faf8f1;
+  --surface: #fffef9;
+  --raised: #f1eee4;
+  --text: #0c1224;
+  --muted: #50576a;
+  --border: #858992;
+  --border-subtle: #cecac1;
+  --accent: #c42715;
+  --accent-btn: #11182e;
+  --accent-btn-hover: #b32a16;
+  --accent-bg: #ffede3;
+  --accent-ink: white;
+  --blue: #174ac6;
+  --turf: #1556a0;
+  --turf-bg: #e7efff;
+  --focus-ring: #2664df;
+  --shadow-sticky: 0 5px 16px #07112720;
+  --navy: #071538;
+  --yellow: #ffda46;
+  --red: #dd2816;
+  --pip-dot-bg: transparent;
+  --pip-dot-fg: var(--text);
+  --pip-run-bg: transparent;
+  --pip-run-fg: var(--text);
+  --pip-four-bg: #1545b9;
+  --pip-four-fg: white;
+  --pip-six-bg: #cf320d;
+  --pip-six-fg: white;
+  --pip-wicket-bg: #a81135;
+  --pip-wicket-fg: white;
+  --pip-extra-bg: var(--raised);
+  --pip-extra-fg: var(--text);
+  --font-display: 'Barlow Condensed', Impact, sans-serif;
+  --font-body: 'Hind', system-ui, sans-serif;
+  --copy: Georgia, 'Times New Roman', serif;
+  --radius-sm: 7px;
+  --radius-md: 13px;
   --radius-pip: 9999px;
-
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --page: min(94%, 1280px);
 }
-
-[data-theme='light'] {
-  color-scheme: light;
-  --bg: #f6f3ea;
-  --surface: #ffffff;
-  --raised: #ebe6d9;
-  --border: #7a857e;
-  --border-subtle: #d4cfc2;
-  --text: #121a16;
-  --muted: #4f5a53;
-  --turf: #1b6e40;
-  --turf-bg: #e2f2e8;
-  --accent: #b8261d;
-  --accent-btn: #c42b22;
-  --accent-btn-hover: #a6221b;
-  --accent-ink: #ffffff;
-  --accent-bg: #fae6e4;
-  --focus-ring: #121a16;
-  --shadow-sticky: 0 8px 24px rgba(18, 26, 22, 0.14);
-
-  --pip-dot-bg: #e5e0d4;
-  --pip-dot-fg: #121a16;
-  --pip-run-bg: #f2eee4;
-  --pip-run-fg: #121a16;
-  --pip-four-bg: #d4eddc;
-  --pip-four-fg: #121a16;
-  --pip-six-bg: #1b6e40;
-  --pip-six-fg: #ffffff;
-  --pip-wicket-bg: #c42b22;
-  --pip-wicket-fg: #ffffff;
-  --pip-extra-bg: #e2e4df;
-  --pip-extra-fg: #121a16;
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b1225;
+  --surface: #111c36;
+  --raised: #1b2946;
+  --text: #fff9ec;
+  --muted: #b9c3da;
+  --border: #8290ae;
+  --border-subtle: #34425e;
+  --accent: #ff8562;
+  --accent-btn: #ffd448;
+  --accent-btn-hover: #ffb036;
+  --accent-ink: #09132c;
+  --accent-bg: #46222d;
+  --turf: #9ec5ff;
+  --turf-bg: #182f55;
+  --blue: #78a4ff;
+  --focus-ring: #ffe566;
+  --shadow-sticky: 0 8px 24px #0005;
+}
+@media (max-width: 700px) {
+  :root {
+    --page: calc(100% - 20px);
+  }
 }

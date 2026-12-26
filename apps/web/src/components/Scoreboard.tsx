@@ -1,137 +1,163 @@
-import { useEffect, useState } from 'react';
-import type { BatterStats, BowlerStats, ScoreSnapshot } from '@krikbuzz/shared';
+import { matchEquation } from '../lib/matchEquation';
+import { useState, useEffect, useRef } from 'react';
+import type { MatchSummary, MatchDetail, ScoreSnapshot } from '@krikbuzz/shared';
 import { BallPip } from './BallPip';
 import styles from './Scoreboard.module.css';
 
-interface ScoreboardProps {
-  title: string;
-  isSimulated: boolean;
-  cycle: number;
+interface Props {
+  detail?: MatchSummary | MatchDetail;
   score: ScoreSnapshot | null;
-  striker: BatterStats | null;
-  nonStriker: BatterStats | null;
-  currentBowler: BowlerStats | null;
-  thisOver: string[];
-  flashKind: 'wicket' | 'boundary' | null;
-  flashNonce: number;
+  status: string;
+  thisOver?: string[];
+  overRuns?: number;
+  watching?: number;
+  flashKind?: 'wicket' | 'boundary' | null;
+  flashNonce?: number;
+  compact?: boolean;
 }
 
 export function Scoreboard({
-  title,
-  isSimulated,
-  cycle,
+  detail,
   score,
-  striker,
-  nonStriker,
-  currentBowler,
+  status,
   thisOver,
+  overRuns,
+  watching,
   flashKind,
   flashNonce,
-}: ScoreboardProps) {
-  const [scrolled, setScrolled] = useState(false);
-
+  compact,
+}: Props) {
+  const marker = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  const flashClass =
-    flashNonce > 0 && flashKind === 'wicket'
-      ? styles.flashWicket
-      : flashNonce > 0 && flashKind === 'boundary'
-        ? styles.flashBoundary
-        : '';
-
-  const scoreKey = score ? `${score.runs}-${score.wickets}` : '0-0';
-
+    if (!marker.current || !thisOver) return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setPinned(!!entry && entry.boundingClientRect.bottom < 0),
+    );
+    observer.observe(marker.current);
+    return () => observer.disconnect();
+  }, [!!thisOver]);
+  const batting = score?.battingTeam ?? detail?.teamA;
+  const other = batting === detail?.teamA ? detail?.teamB : detail?.teamA;
+  const first =
+    detail && 'scorecard' in detail
+      ? detail.scorecard.find((c) => c.innings === 1)?.score
+      : undefined;
+  const overs = detail?.formatOvers;
+  const left = overs !== undefined ? Math.max(0, overs * 6 - (score?.legalBalls ?? 0)) : null;
+  const chase = score?.target !== undefined && left !== null;
+  const equation = matchEquation(score, left, other);
+  const total = score ? score.runs + '/' + score.wickets : detail ? '0/0' : '–';
+  const legal = thisOver?.filter((x) => !x.startsWith('wd') && !x.startsWith('nb')).length ?? 0;
   return (
-    <section
-      key={`flash-${flashNonce}`}
-      className={`${styles.wrap} ${scrolled ? styles.scrolled : ''} ${flashClass}`}
-      aria-label="Live scoreboard"
-    >
-      <div className={styles.inner}>
-        <div className={styles.topRow}>
-          <span className={styles.matchTitle}>
-            {score?.battingTeam ? `${score.battingTeam} batting` : title}
-          </span>
-          {isSimulated && (
-            <span className={styles.simLabel}>Simulated demo match, cycle {cycle}</span>
-          )}
-        </div>
-
-        <div className={styles.scoreRow}>
-          <div key={scoreKey} className={`${styles.scoreMain} tabular ${styles.digitRoll}`}>
-            {score ? `${score.runs}/${score.wickets}` : '0/0'}
-          </div>
-          <div className={`${styles.overs} tabular`}>({score?.overs ?? '0.0'} ov)</div>
-          <div className={`${styles.rates} tabular`}>
-            <span>
-              CRR <strong>{score ? score.runRate.toFixed(2) : '0.00'}</strong>
-            </span>
-            {score?.target !== undefined && (
-              <>
-                <span>
-                  Target <strong>{score.target}</strong>
-                </span>
-                <span>
-                  Need <strong>{Math.max(0, score.target - score.runs)}</strong>
-                </span>
-                {score.requiredRunRate !== undefined && (
-                  <span>
-                    RRR <strong>{score.requiredRunRate.toFixed(2)}</strong>
-                  </span>
+    <>
+      <div
+        ref={marker}
+        className={styles.board}
+        data-compact={compact}
+        aria-label="Live scoreboard"
+        role="region"
+      >
+        <div className={styles.hero}>
+          <img
+            className={styles.poster}
+            src={batting === 'Monsoon XI' ? '/monsoon.webp' : '/heatwave.webp'}
+            alt=""
+          />
+          <div className={styles.meta}>
+            <span data-live={status === 'live'}>{status}</span>
+            {overs && (
+              <span>
+                {overs === 10 || overs === 20 ? 'T' + overs : overs + ' OV'}{' '}
+                {detail?.isSimulated && (
+                  <>
+                    {' '}
+                    / &nbsp;Simulated<i> match</i>
+                  </>
                 )}
-              </>
+              </span>
+            )}
+            {!!watching && <i>{watching} watching</i>}
+          </div>
+          <div className={styles.teams}>
+            <strong>{batting ?? 'Match centre'}</strong>
+            {other && (
+              <span>
+                <small>vs</small> {other}{' '}
+                {chase && (first ? first.runs + '/' + first.wickets : (score?.target ?? 1) - 1)}
+              </span>
             )}
           </div>
-        </div>
-
-        {(striker || nonStriker || currentBowler) && (
-          <div className={styles.creaseRow}>
-            <div className={styles.batters}>
-              {striker && (
-                <span className={`${styles.batterItem} tabular`}>
-                  <strong>{striker.name}</strong>
-                  <span className={styles.strikerMark} aria-label="on strike">
-                    *
-                  </span>
-                  <span>
-                    {striker.runs}({striker.balls})
-                  </span>
-                </span>
-              )}
-              {nonStriker && (
-                <span className={`${styles.batterItem} tabular`}>
-                  <span>{nonStriker.name}</span>
-                  <span>
-                    {nonStriker.runs}({nonStriker.balls})
-                  </span>
+          <div className={styles.row}>
+            <strong key={total} className={styles.score} data-long={total.length >= 5}>
+              {total}
+            </strong>
+            <span>
+              {score?.overs ?? '0.0'} ov<i>ers</i>
+            </span>
+            <div className={styles.rates}>
+              <span>
+                CRR <b>{score?.runRate.toFixed(2) ?? '—'}</b>
+              </span>
+              {score?.requiredRunRate !== undefined && (
+                <span>
+                  RRR <b>{score.requiredRunRate.toFixed(2)}</b>
                 </span>
               )}
             </div>
-            {currentBowler && (
-              <div className={`${styles.bowler} tabular`}>
-                <strong>{currentBowler.name}</strong> {currentBowler.wickets}/{currentBowler.runs}{' '}
-                ({currentBowler.overs})
-              </div>
+          </div>
+          <div className={styles.equation} data-tight={chase && left <= 12}>
+            {equation}
+          </div>
+          {flashKind && !!flashNonce && (
+            <div key={flashNonce} aria-hidden className={styles[flashKind]}>
+              {flashKind === 'boundary' ? (
+                <img src="/icon-192.svg" alt="" />
+              ) : (
+                <>
+                  <i />
+                  <i />
+                  <i />
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        {thisOver && (
+          <div className={styles.strip}>
+            <span>This over</span>
+            <div className={styles.pips}>
+              {thisOver.map((p, i) => (
+                <BallPip key={i} label={p} />
+              ))}
+              {Array.from({ length: Math.max(0, 6 - legal) }, (_, i) => (
+                <i key={'empty' + i} />
+              ))}
+            </div>
+            {overRuns !== undefined && (
+              <span className={styles.runs}>
+                {overRuns} run{overRuns === 1 ? '' : 's'}
+              </span>
+            )}
+            {score?.target !== undefined && (
+              <span className={styles.target}>Target {score.target}</span>
             )}
           </div>
         )}
-
-        <div className={styles.overStrip}>
-          <span className={styles.overLabel}>This over</span>
-          <div className={styles.pips}>
-            {thisOver.length === 0 ? (
-              <span className={styles.overLabel}>Waiting for first delivery</span>
-            ) : (
-              thisOver.map((pip, idx) => <BallPip key={`${idx}-${pip}`} label={pip} />)
-            )}
-          </div>
-        </div>
       </div>
-    </section>
+      {pinned && (
+        <button
+          className={styles.pinned}
+          onClick={() => window.scrollTo(0, 0)}
+          aria-label="Back to live scoreboard"
+        >
+          <strong>
+            {batting} &nbsp;{total}
+          </strong>
+          <span>{score?.overs} ov</span>
+          <b>{chase ? equation : status} ↑</b>
+        </button>
+      )}
+    </>
   );
 }

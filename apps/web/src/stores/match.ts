@@ -33,6 +33,7 @@ interface MatchLiveState {
   summaries: InningsSummaryDTO[];
   lastOverResult: OverResultBanner | null;
   caughtUpCount: number;
+  caughtUpThrough: number;
   replayingSinceOpen: boolean;
   flashKind: 'wicket' | 'boundary' | null;
   flashNonce: number;
@@ -62,6 +63,7 @@ export const useMatchStore = create<MatchLiveState>((set, get) => ({
   summaries: [],
   lastOverResult: null,
   caughtUpCount: 0,
+  caughtUpThrough: 0,
   replayingSinceOpen: false,
   flashKind: null,
   flashNonce: 0,
@@ -81,31 +83,37 @@ export const useMatchStore = create<MatchLiveState>((set, get) => ({
       summaries: [],
       lastOverResult: null,
       caughtUpCount: 0,
+      caughtUpThrough: 0,
       replayingSinceOpen: false,
       flashKind: null,
+      flashNonce: 0,
       liveAnnouncement: '',
     }),
 
   setConnectionStatus: (status) =>
     set((s) => ({
       connectionStatus: status,
-      replayingSinceOpen: status === 'reconnecting' ? true : s.replayingSinceOpen,
+      replayingSinceOpen:
+        status === 'reconnecting' || status === 'offline' ? true : s.replayingSinceOpen,
     })),
 
   seedBalls: (balls, cycle, score) =>
     set((s) => {
       const merged = new Map<number, BallMessage>();
       for (const b of s.balls) merged.set(b.seq, b);
-      for (const b of balls) merged.set(b.seq, b);
+      for (const b of balls) {
+        if (!merged.get(b.seq)?.commentary) merged.set(b.seq, b);
+      }
       const sorted = Array.from(merged.values())
         .sort((a, b) => a.seq - b.seq)
         .slice(-MAX_BALLS_IN_DOM);
-      const maxSeq = sorted[sorted.length - 1]?.seq ?? s.lastSeq;
+      const latest = sorted.at(-1);
+      const maxSeq = latest?.seq ?? s.lastSeq;
       return {
         balls: sorted,
         lastSeq: Math.max(s.lastSeq, maxSeq),
-        cycle: cycle || s.cycle,
-        score: score ?? sorted[sorted.length - 1]?.score ?? s.score,
+        cycle: Math.max(cycle, s.cycle, latest?.cycle ?? 1),
+        score: latest && latest.cycle >= cycle ? latest.score : (score ?? s.score),
       };
     }),
 
@@ -136,6 +144,7 @@ export const useMatchStore = create<MatchLiveState>((set, get) => ({
           cycle: msg.cycle,
           score: msg.score ?? state.score,
           caughtUpCount: catchup,
+          caughtUpThrough: state.replayingSinceOpen ? msg.latestSeq : state.caughtUpThrough,
           replayingSinceOpen: false,
         });
         return;
@@ -166,8 +175,8 @@ export const useMatchStore = create<MatchLiveState>((set, get) => ({
         set({
           balls: nextBalls,
           lastSeq: Math.max(state.lastSeq, msg.seq),
-          cycle: msg.cycle,
-          score: msg.score,
+          cycle: Math.max(msg.cycle, state.cycle),
+          score: msg.seq >= state.lastSeq ? msg.score : state.score,
           flashKind,
           flashNonce,
           liveAnnouncement,

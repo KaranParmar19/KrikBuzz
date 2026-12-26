@@ -46,3 +46,25 @@
   background: var(--pip-extra-bg);
   color: var(--pip-extra-fg);
 }
+
+.pip {
+  min-width: var(--size, 32px);
+  height: var(--size, 32px);
+  font-size: calc(var(--size, 32px) * 0.58);
+  font-weight: 700;
+  border-color: currentColor;
+}
+.six,
+.four,
+.wicket {
+  font-style: italic;
+  font-weight: 900;
+  border: none;
+}
+.dot {
+  font-size: var(--size, 32px);
+  line-height: 0.8;
+}
+.extra {
+  font-size: 0.8rem;
+}

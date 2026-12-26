@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import type { ChatMessageDTO } from '@krikbuzz/shared';
 import { api, ApiError } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
@@ -13,6 +13,7 @@ interface ChatPanelProps {
 }
 
 export function ChatPanel({ matchId, messages, loading }: ChatPanelProps) {
+  const location = useLocation();
   const user = useAuthStore((s) => s.user);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -107,12 +108,19 @@ export function ChatPanel({ matchId, messages, loading }: ChatPanelProps) {
           {loading && messages.length === 0 ? (
             <li className={styles.empty}>Loading chat messages...</li>
           ) : messages.length === 0 ? (
-            <li className={styles.empty}>No chat messages yet. Say hello to start the thread.</li>
+            <li className={styles.empty}>
+              <strong>First one in the stands!</strong>Who are you backing today?
+            </li>
           ) : (
             messages.map((m) => (
               <li key={m.id} className={styles.item}>
                 <div className={styles.itemMeta}>
-                  <span className={styles.itemUser}>{m.user.name}</span>
+                  <span className={styles.itemUser}>
+                    <span aria-hidden="true" className={styles.avatar}>
+                      {m.user.name[0]?.toUpperCase()}
+                    </span>
+                    {m.user.name}
+                  </span>
                   <time dateTime={m.ts}>
                     {new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </time>
@@ -123,7 +131,11 @@ export function ChatPanel({ matchId, messages, loading }: ChatPanelProps) {
           )}
         </ul>
         {showNewBtn && (
-          <button type="button" className={`btn btn-primary ${styles.newBtn}`} onClick={scrollToBottom}>
+          <button
+            type="button"
+            className={`btn btn-primary ${styles.newBtn}`}
+            onClick={scrollToBottom}
+          >
             New messages
           </button>
         )}
@@ -136,33 +148,48 @@ export function ChatPanel({ matchId, messages, loading }: ChatPanelProps) {
       )}
 
       {!user ? (
-        <Link to="/login" className="btn">
+        <Link
+          to="/login"
+          state={{ from: location.pathname + location.search }}
+          className="btn btn-primary"
+        >
           Log in to join fan chat
         </Link>
       ) : (
-        <form className={styles.form} onSubmit={handleSubmit}>
-          <div className={`field ${styles.inputGrow}`}>
-            <label htmlFor="chat-message-input">Message</label>
-            <input
-              id="chat-message-input"
-              className="input"
-              type="text"
-              maxLength={280}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })}
-              placeholder="React to the latest ball..."
-            />
+        <form onSubmit={handleSubmit}>
+          <div className={styles.reactions} aria-label="Quick reactions">
+            {['What a shot!', 'Howzat!', 'Six!', 'Great spell'].map((s) => (
+              <button key={s} type="button" onClick={() => setText(s)}>
+                {s}
+              </button>
+            ))}
           </div>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={sending || cooldownSec > 0 || text.trim().length === 0}
-            aria-label="Send message"
-          >
-            <SendIcon />
-            <span>Send</span>
-          </button>
+          <div className={styles.form}>
+            <div className={`field ${styles.inputGrow}`}>
+              <label htmlFor="chat-message-input">Message</label>
+              <input
+                id="chat-message-input"
+                className="input"
+                type="text"
+                maxLength={280}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onFocus={(e) =>
+                  e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                }
+                placeholder="React to the latest ball..."
+              />
+            </div>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={sending || cooldownSec > 0 || text.trim().length === 0}
+              aria-label="Send message"
+            >
+              <SendIcon />
+              <span>Send</span>
+            </button>
+          </div>
         </form>
       )}
     </section>

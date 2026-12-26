@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { api, ApiError } from '../lib/api';
 import { useAuthStore } from '../stores/auth';
 import styles from './AuthPage.module.css';
@@ -9,6 +9,7 @@ interface AuthPageProps {
 }
 
 export function AuthPage({ mode }: AuthPageProps) {
+  const location = useLocation();
   const navigate = useNavigate();
   const setSession = useAuthStore((s) => s.setSession);
 
@@ -47,7 +48,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           ? await api.login(email.trim(), password)
           : await api.signup(email.trim(), password, name.trim());
       setSession(res.token, res.user);
-      navigate('/m/demo');
+      navigate(location.state?.from || '/');
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
       else setError('Could not connect to Krikbuzz. Try again.');
@@ -58,8 +59,12 @@ export function AuthPage({ mode }: AuthPageProps) {
 
   return (
     <main id="main-content" className={styles.page}>
+      <div className={styles.poster} aria-hidden="true">
+        <img src={mode === 'login' ? '/heatwave.webp' : '/monsoon.webp'} alt="" />
+      </div>
       <section className={`panel ${styles.card}`}>
         <div>
+          <p className="kicker">Krikbuzz Live</p>
           <h1 className={styles.title}>{mode === 'login' ? 'Log in' : 'Create account'}</h1>
           <p className={styles.subtitle}>
             {mode === 'login'
@@ -135,11 +140,17 @@ export function AuthPage({ mode }: AuthPageProps) {
         <p className={styles.footer}>
           {mode === 'login' ? (
             <>
-              New here? <Link to="/signup">Create my account</Link>
+              New here?{' '}
+              <Link state={location.state} to="/signup">
+                Create my account
+              </Link>
             </>
           ) : (
             <>
-              Already have an account? <Link to="/login">Log in</Link>
+              Already have an account?{' '}
+              <Link state={location.state} to="/login">
+                Log in
+              </Link>
             </>
           )}
         </p>

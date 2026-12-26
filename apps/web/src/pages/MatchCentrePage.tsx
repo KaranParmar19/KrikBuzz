@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { pipForBall } from '@krikbuzz/shared';
+import { MatchStats } from '../components/MatchStats';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { matchEquation } from '../lib/matchEquation';
 import { LiveConnection } from '../lib/live';
 import { formatRelativeAge, loadOfflineSnapshot, saveOfflineSnapshot } from '../lib/offline';
 import { useAuthStore } from '../stores/auth';
@@ -15,11 +18,9 @@ import { ScorecardPanel } from '../components/ScorecardPanel';
 import styles from './MatchCentrePage.module.css';
 
 const TABS = [
-  { id: 'live', label: 'Live' },
-  { id: 'predict', label: 'Predict' },
-  { id: 'chat', label: 'Chat' },
-  { id: 'ask', label: 'Ask' },
-  { id: 'scorecard', label: 'Card' },
+  { id: 'live', label: 'Commentary' },
+  { id: 'scorecard', label: 'Scorecard' },
+  { id: 'highlights', label: 'Highlights' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -27,6 +28,15 @@ type TabId = (typeof TABS)[number]['id'];
 export function MatchCentrePage() {
   const { id = 'demo' } = useParams<{ id: string }>();
   const [activeTab, setActiveTab] = useState<TabId>('live');
+  const [params] = useSearchParams();
+  const view = params.get('view') ?? 'match';
+  const secondary = ['predict', 'chat', 'ask'].includes(view);
+  const [filter, setFilter] = useState('all');
+  const [showFilters, setShowFilters] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const watching = useMatchStore((s) => s.watching);
+  const lastSeq = useMatchStore((s) => s.lastSeq);
+  const [snapshot] = useState(() => loadOfflineSnapshot(id));
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
   const liveConnRef = useRef<LiveConnection | null>(null);
@@ -51,6 +61,10 @@ export function MatchCentrePage() {
   const summaries = useMatchStore((s) => s.summaries);
   const lastOverResult = useMatchStore((s) => s.lastOverResult);
   const caughtUpCount = useMatchStore((s) => s.caughtUpCount);
+  const caughtUpThrough = useMatchStore((s) => s.caughtUpThrough);
+  const missedBalls = balls.filter(
+    (b) => b.seq > caughtUpThrough - caughtUpCount && b.seq <= caughtUpThrough,
+  );
   const flashKind = useMatchStore((s) => s.flashKind);
   const flashNonce = useMatchStore((s) => s.flashNonce);
   const liveAnnouncement = useMatchStore((s) => s.liveAnnouncement);
@@ -66,7 +80,8 @@ export function MatchCentrePage() {
     queryKey: ['balls', id],
     queryFn: () => api.getBallsSince(id, Math.max(0, (detailQuery.data?.latestSeq ?? 0) - 200)),
     enabled: Boolean(detailQuery.data),
-    staleTime: Infinity,
+    staleTime: 0,
+    refetchInterval: connectionStatus === 'live' ? false : 15000,
   });
 
   const chatQuery = useQuery({
@@ -87,11 +102,17 @@ export function MatchCentrePage() {
       seedBalls(snap.balls, snap.detail?.cycle ?? 1, snap.detail?.score ?? null);
       setOfflineSavedAt(snap.savedAt);
     }
+  }, [id, resetForMatch, seedBalls]);
 
+  // REST supplies the initial history. Replay only deliveries after its sequence.
+  const ready = !!detailQuery.data || detailQuery.isError || detailQuery.isPaused;
+  useEffect(() => {
+    if (!ready) return;
+    const start = detailQuery.data?.latestSeq ?? 0;
     const conn = new LiveConnection(id, {
       onStatus: setConnectionStatus,
       onMessage: applyWsMessage,
-      getLastSeq: () => useMatchStore.getState().lastSeq,
+      getLastSeq: () => Math.max(start, useMatchStore.getState().lastSeq),
       getToken: () => useAuthStore.getState().token,
     });
     liveConnRef.current = conn;
@@ -101,7 +122,7 @@ export function MatchCentrePage() {
       conn.dispose();
       liveConnRef.current = null;
     };
-  }, [id, resetForMatch, seedBalls, setConnectionStatus, applyWsMessage]);
+  }, [id, ready, setConnectionStatus, applyWsMessage]);
 
   useEffect(() => {
     if (detailQuery.data) {
@@ -127,18 +148,18 @@ export function MatchCentrePage() {
 
   // Persist offline snapshot whenever balls or detail change.
   useEffect(() => {
-    if (balls.length > 0 || detailQuery.data) {
+    if (detailQuery.data && balls.length && connectionStatus === 'live') {
       saveOfflineSnapshot(id, detailQuery.data ?? null, balls);
       setOfflineSavedAt(new Date().toISOString());
     }
-  }, [id, balls, detailQuery.data]);
+  }, [id, balls, detailQuery.data, connectionStatus]);
 
   // Refresh scorecard detail shortly after each new ball so crease stats stay crisp.
   useEffect(() => {
-    if (flashNonce > 0) {
+    if (detailQuery.data && lastSeq > detailQuery.data.latestSeq) {
       void detailQuery.refetch();
     }
-  }, [flashNonce]);
+  }, [lastSeq]);
 
   // Keep leaderboard seeded from REST if empty.
   const lbSeedQuery = useQuery({
@@ -157,10 +178,13 @@ export function MatchCentrePage() {
     const minSeq = balls[0]?.seq ?? 1;
     if (minSeq <= 1) return;
     setLoadingEarlier(true);
+    setHistoryError(false);
     try {
       const startSince = Math.max(0, minSeq - 101);
       const res = await api.getBallsSince(id, startSince, 100);
       prependBalls(res.balls.filter((b) => b.seq < minSeq));
+    } catch {
+      setHistoryError(true);
     } finally {
       setLoadingEarlier(false);
     }
@@ -175,35 +199,61 @@ export function MatchCentrePage() {
     else return;
     e.preventDefault();
     const target = TABS[next]!;
-    setActiveTab(target.id);
+    chooseTab(target.id);
     tabRefs.current[next]?.focus();
   };
 
-  const detail = detailQuery.data;
-  const activeScore = liveScore ?? detail?.score ?? null;
-  const lastBall = balls[balls.length - 1];
-  const currentOverBalls = balls.filter(
-    (b) => b.cycle === cycle && b.innings === (lastBall?.innings ?? 1) && b.over === (lastBall?.over ?? 0),
+  const detail = detailQuery.data ?? snapshot?.detail ?? undefined;
+  const activeScore =
+    detail && detail.latestSeq >= lastSeq ? detail.score : (liveScore ?? detail?.score ?? null);
+  const current = balls.filter((b) => b.cycle === cycle);
+  const previous = balls.filter((b) => b.cycle === cycle - 1).at(-1);
+  const previousScore = previous?.score;
+  const priorResult =
+    detail &&
+    previousScore?.target !== undefined &&
+    (previousScore.runs >= previousScore.target ||
+      previousScore.wickets === 10 ||
+      previousScore.legalBalls >= detail.formatOvers * 6)
+      ? matchEquation(previousScore, 0, detail.teamA)
+      : null;
+  const lastBall = current.at(-1);
+  const currentOverBalls = current.filter(
+    (b) => b.innings === lastBall?.innings && b.over === lastBall.over,
   );
-  const thisOver =
-    detail?.thisOver && detail.thisOver.length > 0 && (!lastBall || detail.latestSeq >= lastBall.seq)
-      ? detail.thisOver
-      : currentOverBalls.map((b) => {
-          if (b.wicket) return 'W';
-          if (b.runs.extraType === 'wide') return b.runs.total > 1 ? `wd+${b.runs.total - 1}` : 'wd';
-          if (b.runs.extraType === 'noball') return b.runs.bat > 0 ? `nb+${b.runs.bat}` : 'nb';
-          if (b.runs.extraType === 'bye') return `${b.runs.extras}b`;
-          if (b.runs.extraType === 'legbye') return `${b.runs.extras}lb`;
-          return b.runs.total === 0 ? '·' : String(b.runs.total);
-        });
-
-  const hasEarlier = (balls[0]?.seq ?? 1) > 1;
-
+  const card = detail?.scorecard.find((c) => c.battingTeam === activeScore?.battingTeam);
+  const ahead =
+    detail &&
+    (detail.latestSeq > (lastBall?.seq ?? 0) ||
+      (detail.latestSeq === lastBall?.seq && lastBall.innings !== detail.liveInnings));
+  const thisOver = ahead ? detail.thisOver : currentOverBalls.map(pipForBall);
+  const overRuns = ahead
+    ? (card?.runsByOver.find((o) => o.over === detail.liveOver)?.runs ?? 0)
+    : currentOverBalls.reduce((sum, b) => sum + b.runs.total, 0);
+  const firstBall = balls[0];
+  const hasEarlier =
+    !!firstBall &&
+    firstBall.seq > 1 &&
+    firstBall.cycle === cycle &&
+    !(firstBall.innings === 1 && firstBall.over === 0 && firstBall.ball === 1);
+  const chooseTab = (tab: TabId) => {
+    setActiveTab(tab);
+    setFilter('all');
+    setShowFilters(false);
+  };
+  const jumpToOver = (innings: number, over: number) => {
+    chooseTab('live');
+    requestAnimationFrame(() =>
+      document.getElementById('over-' + innings + '-' + over)?.scrollIntoView({ block: 'start' }),
+    );
+  };
   const feedNode = (
     <BallFeed
-      balls={balls}
-      cycle={cycle}
-      loading={ballsQuery.isLoading && detailQuery.isLoading}
+      balls={current}
+      formatOvers={detail?.formatOvers}
+      filter={filter}
+      highlights={activeTab === 'highlights'}
+      loading={ballsQuery.isLoading || detailQuery.isLoading}
       onLoadEarlier={() => void handleLoadEarlier()}
       hasEarlier={hasEarlier}
       loadingEarlier={loadingEarlier}
@@ -216,18 +266,28 @@ export function MatchCentrePage() {
       cycle={cycle}
       predictionWindow={detail?.predictionWindow ?? null}
       liveLeaderboard={leaderboard}
-      lastOverResult={lastOverResult}
+      lastOverResult={lastOverResult?.cycle === cycle ? lastOverResult : null}
     />
   );
 
-  const chatNode = <ChatPanel matchId={id} messages={chat} loading={chatQuery.isLoading} />;
+  const chatNode =
+    chatQuery.isError && !chat.length ? (
+      <p className="alert-error">
+        Chat unavailable.{' '}
+        <button className="btn" onClick={() => void chatQuery.refetch()}>
+          Retry
+        </button>
+      </p>
+    ) : (
+      <ChatPanel matchId={id} messages={chat} loading={chatQuery.isLoading} />
+    );
 
   const askNode = <AskPanel matchId={id} currentOvers={activeScore?.overs ?? '0.0'} />;
 
   const scorecardNode = (
     <ScorecardPanel
       scorecard={detail?.scorecard ?? []}
-      summaries={summaries}
+      summaries={summaries.filter((s) => s.cycle === cycle)}
       loading={detailQuery.isLoading}
     />
   );
@@ -237,16 +297,15 @@ export function MatchCentrePage() {
       <h1 className="sr-only">{detail?.title ?? 'Krikbuzz Live match centre'}</h1>
 
       <Scoreboard
-        title={detail?.title ?? 'Live match'}
-        isSimulated={detail?.isSimulated ?? true}
-        cycle={cycle}
+        compact={secondary}
+        detail={detail}
         score={activeScore}
-        striker={detail?.striker ?? null}
-        nonStriker={detail?.nonStriker ?? null}
-        currentBowler={detail?.currentBowler ?? null}
+        status={connectionStatus}
+        watching={watching}
         thisOver={thisOver}
-        flashKind={flashKind}
+        overRuns={overRuns}
         flashNonce={flashNonce}
+        flashKind={flashKind}
       />
 
       {connectionStatus === 'offline' && (
@@ -256,17 +315,42 @@ export function MatchCentrePage() {
               You are offline. Scorecard as of {activeScore?.overs ?? '0.0'} overs
               {offlineSavedAt ? `, ${formatRelativeAge(offlineSavedAt)}` : ''}.
             </span>
-            <button type="button" className="btn" onClick={() => liveConnRef.current?.reconnectNow()}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => liveConnRef.current?.reconnectNow()}
+            >
               Retry now
             </button>
           </div>
         </div>
       )}
 
-      {caughtUpCount > 0 && connectionStatus === 'live' && (
+      {priorResult && current.length <= 6 && (
         <div className={styles.banner} role="status">
           <div className={styles.bannerInner}>
-            <span>Caught up {caughtUpCount} missed ball{caughtUpCount === 1 ? '' : 's'}.</span>
+            <span>
+              Last match · <strong>{priorResult}</strong> · {previousScore?.runs}/
+              {previousScore?.wickets}
+            </span>
+            <span>New match underway</span>
+          </div>
+        </div>
+      )}
+
+      {caughtUpCount > 0 && lastSeq >= caughtUpThrough && connectionStatus === 'live' && (
+        <div className={styles.banner} role="status">
+          <div className={styles.bannerInner}>
+            <span>
+              While you were away ·{' '}
+              {missedBalls.length === caughtUpCount ? (
+                <>
+                  {missedBalls.reduce((s, b) => s + b.runs.total, 0)} runs,{' '}
+                  {missedBalls.filter((b) => b.wicket).length} wickets in{' '}
+                </>
+              ) : null}
+              {caughtUpCount} ball{caughtUpCount === 1 ? '' : 's'}.
+            </span>
             <button type="button" className="btn" onClick={clearCaughtUp}>
               Dismiss
             </button>
@@ -277,8 +361,12 @@ export function MatchCentrePage() {
       {detailQuery.isError && !detail && (
         <div className={styles.banner} role="alert">
           <div className={styles.bannerInner}>
-            <span>Could not reach Krikbuzz. Showing cached match data if available.</span>
-            <button type="button" className="btn btn-primary" onClick={() => void detailQuery.refetch()}>
+            <span>Could not load the match.</span>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void detailQuery.refetch()}
+            >
               Retry now
             </button>
           </div>
@@ -290,54 +378,125 @@ export function MatchCentrePage() {
       </div>
 
       <main id="main-content" className={styles.page}>
-        {/* Mobile ARIA tabs */}
-        <div className={styles.tabs} role="tablist" aria-label="Match centre sections">
-          {TABS.map((t, idx) => (
-            <button
-              key={t.id}
-              ref={(el) => {
-                tabRefs.current[idx] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`tab-${t.id}`}
-              aria-selected={activeTab === t.id}
-              aria-controls={`panel-${t.id}`}
-              tabIndex={activeTab === t.id ? 0 : -1}
-              className={styles.tabBtn}
-              onClick={() => setActiveTab(t.id)}
-              onKeyDown={(e) => handleTabKeyDown(e, idx)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        {!secondary && <MatchStats detail={detail} score={activeScore} mobile />}
+        <div className={styles.col}>
+          {secondary && (
+            <Link onClick={() => chooseTab('live')} to="?" className="back-link">
+              ← Live commentary
+            </Link>
+          )}
+          {view === 'predict' ? (
+            predictNode
+          ) : view === 'chat' ? (
+            chatNode
+          ) : view === 'ask' ? (
+            askNode
+          ) : (
+            <>
+              <div className={styles.tabBar}>
+                <div className={styles.tabs} role="tablist" aria-label="Match centre sections">
+                  {TABS.map((t, idx) => (
+                    <button
+                      key={t.id}
+                      ref={(el) => {
+                        tabRefs.current[idx] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`tab-${t.id}`}
+                      aria-selected={activeTab === t.id}
+                      aria-controls={`panel-${t.id}`}
+                      tabIndex={activeTab === t.id ? 0 : -1}
+                      className={styles.tabBtn}
+                      onClick={() => chooseTab(t.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
 
-        <div
-          id={`panel-${activeTab}`}
-          role="tabpanel"
-          aria-labelledby={`tab-${activeTab}`}
-          className={styles.mobilePanel}
-        >
-          {activeTab === 'live' && feedNode}
-          {activeTab === 'predict' && predictNode}
-          {activeTab === 'chat' && chatNode}
-          {activeTab === 'ask' && askNode}
-          {activeTab === 'scorecard' && scorecardNode}
+                {activeTab !== 'scorecard' && (
+                  <button
+                    aria-label="Filter deliveries"
+                    onClick={() => setShowFilters(!showFilters)}
+                    className={styles.filter}
+                    aria-expanded={showFilters}
+                    data-filtered={filter !== 'all'}
+                  >
+                    <svg
+                      width="23"
+                      height="23"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M2 7h10m6 0h4M2 17h4m6 0h10" />
+                      <circle cx="15" cy="7" r="3" />
+                      <circle cx="9" cy="17" r="3" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+              {activeTab !== 'scorecard' && showFilters && (
+                <div className={styles.options}>
+                  {[
+                    'all',
+                    'boundaries',
+                    'wickets',
+                    ...(activeTab === 'live' ? ['extras'] : []),
+                  ].map((opt) => (
+                    <button
+                      key={opt}
+                      className={'btn ' + (filter === opt ? 'btn-primary' : '')}
+                      aria-pressed={opt === filter}
+                      onClick={() => setFilter(opt)}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div id={'panel-' + activeTab} role="tabpanel" aria-labelledby={'tab-' + activeTab}>
+                {activeTab === 'scorecard' ? (
+                  <>
+                    <MatchStats
+                      detail={detail}
+                      score={activeScore}
+                      mobileChart
+                      onOver={jumpToOver}
+                    />
+                    {scorecardNode}
+                  </>
+                ) : (
+                  <>
+                    {(historyError || ballsQuery.isError) && (
+                      <p role="alert">
+                        Could not load earlier balls.{' '}
+                        <button
+                          className="btn"
+                          onClick={() =>
+                            historyError ? void handleLoadEarlier() : void ballsQuery.refetch()
+                          }
+                        >
+                          Retry
+                        </button>
+                      </p>
+                    )}
+                    {feedNode}
+                  </>
+                )}
+              </div>
+            </>
+          )}
         </div>
-
-        {/* Desktop two-column layout */}
-        <div className={styles.desktopGrid}>
-          <div className={styles.col}>
-            {feedNode}
-            {scorecardNode}
-          </div>
-          <div className={styles.col}>
-            {predictNode}
-            {chatNode}
-            {askNode}
-          </div>
-        </div>
+        <MatchStats
+          detail={detail}
+          score={activeScore}
+          onOver={secondary ? undefined : jumpToOver}
+        />
       </main>
     </>
   );

@@ -28,7 +28,7 @@ h4 {
   font-weight: 700;
   margin: 0;
   line-height: 1.1;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
 }
 
 p {
@@ -123,7 +123,9 @@ textarea:disabled,
   color: var(--text);
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .btn:hover:not(:disabled) {
@@ -196,24 +198,6 @@ textarea:disabled,
 }
 
 /* Purposeful motion only when reduced-motion is NOT requested (R-39). */
-@keyframes bandFlashWicket {
-  0% {
-    background-color: var(--accent-bg);
-  }
-  100% {
-    background-color: var(--surface);
-  }
-}
-
-@keyframes bandFlashBoundary {
-  0% {
-    background-color: var(--turf-bg);
-  }
-  100% {
-    background-color: var(--surface);
-  }
-}
-
 @keyframes digitRoll {
   0% {
     transform: translateY(-10%);
@@ -244,5 +228,90 @@ textarea:disabled,
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+button {
+  touch-action: manipulation;
+}
+
+button,
+input,
+select,
+textarea {
+  min-width: 0;
+}
+.btn {
+  font-weight: 700;
+  padding-top: 3px;
+}
+.panel {
+  padding: clamp(15px, 2vw, 28px);
+  min-width: 0;
+}
+.site-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 0 32px;
+  margin: 40px auto 0;
+  border-top: 1px solid var(--border-subtle);
+  width: var(--page);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.site-footer a {
+  font-weight: bold;
+  white-space: nowrap;
+  color: inherit;
+}
+.kicker {
+  font: 700 0.8rem var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 1.35rem/1.2 var(--font-body);
+  letter-spacing: -0.035em;
+}
+.section-title::before {
+  content: '';
+  width: 5px;
+  height: 16px;
+  margin: 0 8px 4px 4px;
+  background: #f45a12;
+  transform: skew(-26deg);
+  box-shadow: 7px 0 #f45a12;
+}
+@media (max-width: 760px) {
+  .site-footer {
+    padding: 16px 5px 94px;
+    font-size: 0.8rem;
+  }
+  .site-footer span {
+    text-align: right;
+  }
+}
+
+.back-link {
+  display: inline-block;
+  font-weight: 700;
+  margin: 6px 0 12px;
+  text-decoration: none;
+}
+.back-link:hover {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  html {
+    scroll-padding-bottom: 82px;
   }
 }
