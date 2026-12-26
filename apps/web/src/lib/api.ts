@@ -3,6 +3,8 @@ import type {
   ChatMessageDTO,
   InningsSummaryDTO,
   LeaderboardEntry,
+  LiveExternalMatchDetail,
+  LiveScoresResponse,
   MatchDetail,
   MatchSummary,
   PredictionBucket,
@@ -68,6 +70,20 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   me: () => apiFetch<{ user: PublicUser }>('/api/auth/me'),
+  liveScores: (refresh = false) =>
+    apiFetch<LiveScoresResponse>(refresh ? '/api/live-scores?refresh=1' : '/api/live-scores'),
+  liveScoreDetail: (id: string, refresh = false) =>
+    apiFetch<LiveExternalMatchDetail>(
+      `/api/live-scores/${encodeURIComponent(id)}${refresh ? '?refresh=1' : ''}`,
+    ),
+  askLiveMatch: (id: string, question: string) =>
+    apiFetch<{ answer: string; grounded: boolean }>(
+      `/api/live-scores/${encodeURIComponent(id)}/ask`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ question }),
+      },
+    ),
   listMatches: () => apiFetch<{ matches: MatchSummary[] }>('/api/matches'),
   getMatch: (id: string) => apiFetch<MatchDetail>(`/api/matches/${encodeURIComponent(id)}`),
   getBallsSince: (id: string, since: number, limit?: number) => {

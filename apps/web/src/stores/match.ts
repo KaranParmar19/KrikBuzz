@@ -41,7 +41,12 @@ interface MatchLiveState {
 
   resetForMatch: (matchId: string) => void;
   setConnectionStatus: (status: ConnectionStatus) => void;
-  seedBalls: (balls: BallMessage[], cycle: number, score: ScoreSnapshot | null) => void;
+  seedBalls: (
+    balls: BallMessage[],
+    cycle: number,
+    score: ScoreSnapshot | null,
+    replace?: boolean,
+  ) => void;
   prependBalls: (older: BallMessage[]) => void;
   setChatHistory: (messages: ChatMessageDTO[]) => void;
   setLeaderboard: (entries: LeaderboardEntry[]) => void;
@@ -97,10 +102,12 @@ export const useMatchStore = create<MatchLiveState>((set, get) => ({
         status === 'reconnecting' || status === 'offline' ? true : s.replayingSinceOpen,
     })),
 
-  seedBalls: (balls, cycle, score) =>
+  seedBalls: (balls, cycle, score, replace = false) =>
     set((s) => {
       const merged = new Map<number, BallMessage>();
-      for (const b of s.balls) merged.set(b.seq, b);
+      if (!replace) {
+        for (const b of s.balls) merged.set(b.seq, b);
+      }
       for (const b of balls) {
         if (!merged.get(b.seq)?.commentary) merged.set(b.seq, b);
       }
@@ -108,12 +115,12 @@ export const useMatchStore = create<MatchLiveState>((set, get) => ({
         .sort((a, b) => a.seq - b.seq)
         .slice(-MAX_BALLS_IN_DOM);
       const latest = sorted.at(-1);
-      const maxSeq = latest?.seq ?? s.lastSeq;
+      const maxSeq = latest?.seq ?? (replace ? 0 : s.lastSeq);
       return {
         balls: sorted,
-        lastSeq: Math.max(s.lastSeq, maxSeq),
-        cycle: Math.max(cycle, s.cycle, latest?.cycle ?? 1),
-        score: latest && latest.cycle >= cycle ? latest.score : (score ?? s.score),
+        lastSeq: replace ? maxSeq : Math.max(s.lastSeq, maxSeq),
+        cycle: replace ? Math.max(cycle, latest?.cycle ?? 1) : Math.max(cycle, s.cycle, latest?.cycle ?? 1),
+        score: latest && latest.cycle >= cycle ? latest.score : (score ?? (replace ? null : s.score)),
       };
     }),
 
@@ -136,6 +143,19 @@ export const useMatchStore = create<MatchLiveState>((set, get) => ({
     const state = get();
     switch (msg.type) {
       case 'hello': {
+        // If server sequence was reset (e.g. fresh DB/match migration), discard stale local balls.
+        if (msg.latestSeq < state.lastSeq) {
+          set({
+            balls: [],
+            lastSeq: msg.latestSeq,
+            cycle: msg.cycle,
+            score: msg.score,
+            caughtUpCount: 0,
+            caughtUpThrough: msg.latestSeq,
+            replayingSinceOpen: false,
+          });
+          return;
+        }
         const catchup =
           state.replayingSinceOpen && msg.latestSeq > state.lastSeq
             ? msg.latestSeq - state.lastSeq

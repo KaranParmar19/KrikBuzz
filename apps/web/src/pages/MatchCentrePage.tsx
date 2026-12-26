@@ -134,7 +134,12 @@ export function MatchCentrePage() {
 
   useEffect(() => {
     if (ballsQuery.data?.balls && detailQuery.data) {
-      seedBalls(ballsQuery.data.balls, detailQuery.data.cycle, detailQuery.data.score);
+      const teams = new Set([detailQuery.data.teamA, detailQuery.data.teamB]);
+      const currentBalls = useMatchStore.getState().balls;
+      const hasStaleData =
+        useMatchStore.getState().lastSeq > detailQuery.data.latestSeq ||
+        currentBalls.some((b) => !teams.has(b.score.battingTeam));
+      seedBalls(ballsQuery.data.balls, detailQuery.data.cycle, detailQuery.data.score, hasStaleData);
     }
   }, [ballsQuery.data, detailQuery.data, seedBalls]);
 

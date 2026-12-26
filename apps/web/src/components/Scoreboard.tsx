@@ -1,4 +1,5 @@
 import { matchEquation } from '../lib/matchEquation';
+import { deriveTeamCode } from '../lib/winProbability';
 import { useState, useEffect, useRef } from 'react';
 import type { MatchSummary, MatchDetail, ScoreSnapshot } from '@krikbuzz/shared';
 import { BallPip } from './BallPip';
@@ -49,6 +50,14 @@ export function Scoreboard({
   const equation = matchEquation(score, left, other);
   const total = score ? score.runs + '/' + score.wickets : detail ? '0/0' : '–';
   const legal = thisOver?.filter((x) => !x.startsWith('wd') && !x.startsWith('nb')).length ?? 0;
+  const battingCode = batting
+    ? deriveTeamCode(batting, batting === detail?.teamA ? detail?.teamACode : detail?.teamBCode)
+    : null;
+  const projected =
+    !chase && overs && score && score.legalBalls >= 6
+      ? Math.round(score.runRate * overs)
+      : null;
+  const isTeamABatting = !detail || batting === detail.teamA;
   return (
     <>
       <div
@@ -61,25 +70,23 @@ export function Scoreboard({
         <div className={styles.hero}>
           <img
             className={styles.poster}
-            src={batting === 'Monsoon XI' ? '/monsoon.webp' : '/heatwave.webp'}
+            src={isTeamABatting ? '/monsoon.webp' : '/heatwave.webp'}
             alt=""
+            fetchPriority="high"
           />
           <div className={styles.meta}>
             <span data-live={status === 'live'}>{status}</span>
             {overs && (
               <span>
-                {overs === 10 || overs === 20 ? 'T' + overs : overs + ' OV'}{' '}
-                {detail?.isSimulated && (
-                  <>
-                    {' '}
-                    / &nbsp;Simulated<i> match</i>
-                  </>
-                )}
+                {overs === 10 || overs === 20 ? 'T' + overs : overs + ' OV'}
+                {detail?.series ? ` · ${detail.series}` : ''}
               </span>
             )}
             {!!watching && <i>{watching} watching</i>}
           </div>
+          {detail?.venue && <p className={styles.venue}>{detail.venue}</p>}
           <div className={styles.teams}>
+            {battingCode && <span className={styles.teamCode}>{battingCode}</span>}
             <strong>{batting ?? 'Match centre'}</strong>
             {other && (
               <span>
@@ -97,13 +104,17 @@ export function Scoreboard({
             </span>
             <div className={styles.rates}>
               <span>
-                CRR <b>{score?.runRate.toFixed(2) ?? '—'}</b>
+                CRR <b>{score?.runRate.toFixed(2) ?? '-'}</b>
               </span>
-              {score?.requiredRunRate !== undefined && (
+              {score?.requiredRunRate !== undefined ? (
                 <span>
                   RRR <b>{score.requiredRunRate.toFixed(2)}</b>
                 </span>
-              )}
+              ) : projected !== null ? (
+                <span>
+                  PROJ <b>{projected}</b>
+                </span>
+              ) : null}
             </div>
           </div>
           <div className={styles.equation} data-tight={chase && left <= 12}>

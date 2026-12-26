@@ -12,8 +12,132 @@
   font-size: clamp(1.25rem, 1.68vw, 1.5rem);
   margin: 22px 0 7px;
 }
-.aside > h2:first-child {
+.aside > h2:first-child,
+.winBox h2 {
   margin-top: 0;
+}
+.winBox {
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+.winHead,
+.wormHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.modelTag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.winLabels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.92rem;
+  margin: 6px 0 5px;
+  font-variant-numeric: tabular-nums;
+}
+.winTrack {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--raised);
+}
+.winBarA {
+  background: var(--blue);
+  transition: width 0.3s ease;
+}
+.winBarB {
+  background: var(--pip-six-bg);
+  transition: width 0.3s ease;
+}
+.wktPin {
+  font-style: normal;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background: var(--pip-wicket-bg);
+  color: var(--pip-wicket-fg);
+  margin-bottom: 2px;
+}
+.wormBox {
+  margin-top: 16px;
+}
+.wormLegend {
+  display: flex;
+  gap: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.legA {
+  color: var(--blue);
+}
+.legB {
+  color: var(--accent);
+}
+.wormSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+.gridLine {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.axisText {
+  fill: var(--muted);
+  font-size: 9px;
+  font-family: var(--font-body);
+}
+.lineA {
+  stroke: var(--blue);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lineB {
+  stroke: var(--accent);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wicketDot {
+  fill: var(--pip-wicket-bg);
+  stroke: var(--surface);
+  stroke-width: 1.2;
+}
+.mobileWin {
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.mobileWinBar {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--pip-six-bg);
+  overflow: hidden;
+  display: block;
+}
+.mobileWinBar i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
 }
 .aside table {
   border-collapse: collapse;
