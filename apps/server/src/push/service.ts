@@ -1,8 +1,9 @@
 import webpush from 'web-push';
 import { eq } from 'drizzle-orm';
-import { formatDismissal, type BallMessage } from '@krikbuzz/shared';
+import { formatDismissal, isSafePushEndpoint, type BallMessage, type UserRole } from '@krikbuzz/shared';
 import type { Database } from '../db/index.js';
-import { pushSubscriptions } from '../db/schema.js';
+import { matches, pushSubscriptions } from '../db/schema.js';
+import { AppError } from '../errors.js';
 
 export interface PushConfig {
   publicKey?: string;
@@ -34,6 +35,29 @@ export class PushService {
     userId: string | null,
     sub: { endpoint: string; keys: { p256dh: string; auth: string } },
   ): Promise<void> {
+    if (!isSafePushEndpoint(sub.endpoint)) {
+      throw new AppError(400, 'invalid_push_endpoint', 'Push endpoint must be a public HTTPS URL');
+    }
+
+    const matchRows = await this.db
+      .select({ id: matches.id })
+      .from(matches)
+      .where(eq(matches.id, matchId))
+      .limit(1);
+    if (matchRows.length === 0) {
+      throw new AppError(404, 'not_found', 'Match not found');
+    }
+
+    const existing = await this.db
+      .select({ userId: pushSubscriptions.userId })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, sub.endpoint))
+      .limit(1);
+
+    if (existing[0]?.userId && existing[0].userId !== userId) {
+      throw new AppError(403, 'forbidden', 'Cannot modify another user push subscription');
+    }
+
     await this.db
       .insert(pushSubscriptions)
       .values({
@@ -47,14 +71,34 @@ export class PushService {
         target: pushSubscriptions.endpoint,
         set: {
           matchId,
-          userId,
+          userId: existing[0]?.userId ?? userId,
           p256dh: sub.keys.p256dh,
           auth: sub.keys.auth,
         },
       });
   }
 
-  async unsubscribe(endpoint: string): Promise<void> {
+  async unsubscribe(
+    endpoint: string,
+    actor?: { userId: string; role: UserRole } | null,
+  ): Promise<void> {
+    const existing = await this.db
+      .select({ userId: pushSubscriptions.userId })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint))
+      .limit(1);
+
+    if (!existing[0]) return;
+
+    if (existing[0].userId) {
+      if (!actor) {
+        throw new AppError(401, 'unauthorized', 'Authentication required to remove this subscription');
+      }
+      if (actor.role !== 'admin' && existing[0].userId !== actor.userId) {
+        throw new AppError(403, 'forbidden', 'Cannot delete another user push subscription');
+      }
+    }
+
     await this.db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
   }
 

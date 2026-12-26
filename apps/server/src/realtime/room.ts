@@ -3,6 +3,7 @@ import type { BallMessage, CommentarySource, WsServerMessage } from '@krikbuzz/s
 
 const RING_BUFFER_CAPACITY = 2000;
 const MAX_BUFFERED_AMOUNT_BYTES = 1024 * 1024; // 1 MB backpressure guard
+const MAX_PENDING_MESSAGES = 2000;
 const REPLAY_CHUNK_SIZE = 500;
 
 export interface ClientMeta {
@@ -124,6 +125,11 @@ export class MatchRoom {
   private broadcastRaw(raw: string, seq?: number): void {
     for (const meta of this.clients) {
       if (meta.buffering) {
+        if (meta.pending.length >= MAX_PENDING_MESSAGES) {
+          meta.ws.terminate();
+          this.clients.delete(meta);
+          continue;
+        }
         meta.pending.push({ ...(seq !== undefined ? { seq } : {}), raw });
       } else {
         this.sendRaw(meta, raw);

@@ -8,6 +8,11 @@ export interface AuthTokenPayload {
   name: string;
 }
 
+export const JWT_ISSUER = 'krikbuzz-live';
+export const JWT_AUDIENCE = 'krikbuzz-api';
+// Precomputed cost-10 bcrypt hash used for constant-latency login rejection when an email does not exist.
+const DUMMY_PASSWORD_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8hX9jA3G6w5mJ9d5rR3f2X1qP8sY2K';
+
 export class AuthService {
   private readonly secretKey: Uint8Array;
 
@@ -23,9 +28,17 @@ export class AuthService {
     return bcrypt.compare(password, hash);
   }
 
+  async verifyPasswordTimingSafe(password: string, hash: string | null | undefined): Promise<boolean> {
+    const targetHash = hash || DUMMY_PASSWORD_HASH;
+    const matched = await bcrypt.compare(password, targetHash);
+    return Boolean(hash) && matched;
+  }
+
   async signToken(user: Pick<PublicUser, 'id' | 'role' | 'name'>): Promise<string> {
     return new SignJWT({ role: user.role, name: user.name })
       .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(JWT_ISSUER)
+      .setAudience(JWT_AUDIENCE)
       .setSubject(user.id)
       .setIssuedAt()
       .setExpirationTime('7d')
@@ -36,6 +49,8 @@ export class AuthService {
     try {
       const { payload } = await jwtVerify(token, this.secretKey, {
         algorithms: ['HS256'],
+        issuer: JWT_ISSUER,
+        audience: JWT_AUDIENCE,
       });
       if (
         typeof payload.sub !== 'string' ||

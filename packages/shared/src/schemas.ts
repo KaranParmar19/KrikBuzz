@@ -67,10 +67,58 @@ export const simulateActionSchema = z.object({
   force: simulateForceOutcomeSchema.optional(),
 });
 
+function isPrivateOrLocalHostname(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::1'
+  ) {
+    return true;
+  }
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (v4) {
+    const a = Number(v4[1]);
+    const b = Number(v4[2]);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+  if (
+    host.includes(':') &&
+    (/^(?:fc|fd)[0-9a-f]{2}:/.test(host) || host.startsWith('fe80:') || host.startsWith('::ffff:'))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isSafePushEndpoint(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return false;
+    if (url.username || url.password) return false;
+    if (isPrivateOrLocalHostname(url.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const pushSubscribeSchema = z.object({
   matchId: z.string().min(1).max(64),
   subscription: z.object({
-    endpoint: z.string().url().max(1000),
+    endpoint: z
+      .string()
+      .url()
+      .max(1000)
+      .refine(isSafePushEndpoint, 'Push endpoint must be a public HTTPS URL'),
     keys: z.object({
       p256dh: z.string().min(1).max(300),
       auth: z.string().min(1).max(300),
@@ -79,7 +127,11 @@ export const pushSubscribeSchema = z.object({
 });
 
 export const pushUnsubscribeSchema = z.object({
-  endpoint: z.string().url().max(1000),
+  endpoint: z
+    .string()
+    .url()
+    .max(1000)
+    .refine(isSafePushEndpoint, 'Push endpoint must be a public HTTPS URL'),
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;

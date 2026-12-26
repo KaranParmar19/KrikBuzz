@@ -20,6 +20,7 @@ export interface WsHubDeps {
   getMatchInfo: (matchId: string) => Promise<MatchInfoForWs | null>;
   fetchBallsSince: FetchBallsSinceFn;
   isLeader: () => boolean;
+  allowedOrigins?: string[];
   onError?: (err: Error) => void;
 }
 
@@ -163,11 +164,32 @@ export class WsHub {
   attachUpgradeHandler(server: {
     on(event: 'upgrade', listener: (req: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown;
   }): void {
+    const allowedOrigins = this.deps.allowedOrigins
+      ?.map((o) => o.trim())
+      .filter((o) => o.length > 0 && o !== '*');
+
     server.on('upgrade', (req, socket, head) => {
-      const url = new URL(req.url ?? '/', 'http://localhost');
+      let url: URL;
+      try {
+        url = new URL(req.url ?? '/', 'http://localhost');
+      } catch {
+        socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+
       if (url.pathname !== '/ws') {
         socket.destroy();
         return;
+      }
+
+      const originHeader = req.headers.origin;
+      if (originHeader && allowedOrigins && allowedOrigins.length > 0) {
+        if (!allowedOrigins.includes(originHeader)) {
+          socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+          socket.destroy();
+          return;
+        }
       }
 
       this.wss.handleUpgrade(req, socket, head, (ws) => {

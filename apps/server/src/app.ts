@@ -33,6 +33,9 @@ import type { LlmClient } from './ai/llm.js';
 import type { WsHub } from './realtime/hub.js';
 import type { SimulatorRunner } from './sim/runner.js';
 import type { PushService } from './push/service.js';
+import { isTrustedProxyAddress, resolveClientIp } from './security/clientIp.js';
+import { TurnstileVerifier } from './security/turnstile.js';
+import { CloudflareAccessVerifier } from './security/cloudflareAccess.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -47,13 +50,17 @@ export interface AppDependencies {
   push: PushService;
   limiter: SlidingWindowLimiter;
   llm: LlmClient | null;
+  turnstile?: TurnstileVerifier;
+  cloudflareAccess?: CloudflareAccessVerifier;
   isLeader: () => boolean;
+  currentLeader?: () => Promise<string | null>;
+  redisReady?: () => boolean;
   busMode: 'memory' | 'redis';
   checkDb: () => Promise<boolean>;
   logger?: boolean;
 }
 
-function parseZodError(error: { issues: Array<{ path: (string | number)[]; message: string }> }): string {
+function parseZodError(error: { issues: Array<{ path: PropertyKey[]; message: string }> }): string {
   return error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message)).join('; ');
 }
 
@@ -61,11 +68,25 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const { config } = deps;
   const allowedOrigins = config.WEB_ORIGIN.split(',')
     .map((o) => o.trim())
-    .filter(Boolean);
+    .filter((o) => o.length > 0 && o !== '*');
+
+  const turnstile =
+    deps.turnstile ??
+    new TurnstileVerifier({
+      secret: config.TURNSTILE_SECRET,
+      hostnames: config.TURNSTILE_HOSTNAMES,
+    });
+
+  const cloudflareAccess =
+    deps.cloudflareAccess ??
+    new CloudflareAccessVerifier({
+      teamDomain: config.CF_ACCESS_TEAM_DOMAIN,
+      audience: config.CF_ACCESS_AUD,
+    });
 
   const app = Fastify({
     logger: deps.logger ?? config.NODE_ENV !== 'test',
-    trustProxy: true,
+    trustProxy: (address, hop) => hop === 0 && isTrustedProxyAddress(address),
     bodyLimit: 16 * 1024,
   });
 
@@ -74,22 +95,35 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(helmet, {
     contentSecurityPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   });
 
   await app.register(cors, {
     origin: (origin, cb) => {
       if (!origin) return cb(null, true);
-      if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      if (allowedOrigins.includes(origin)) {
         return cb(null, true);
       }
       return cb(null, false);
     },
     credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Turnstile-Token'],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
 
-  const { optionalAuth, requireAuth, requireRole } = createAuthGuards(deps.auth);
+  const { optionalAuth, requireAuth, requireRole } = createAuthGuards(deps.auth, {
+    lookupUserRole: async (userId) => {
+      const [row] = await deps.db
+        .select({ role: users.role })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      return row?.role ?? null;
+    },
+    verifyCloudflareAccess: cloudflareAccess.enabled
+      ? (req) => cloudflareAccess.verifyRequest(req)
+      : undefined,
+  });
 
   // Centralized error formatter: always { error, message }.
   app.setErrorHandler((err, _req, reply) => {
@@ -124,6 +158,13 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     return { status: 'ok' };
   });
 
+  app.get('/api/ready', async (_req, reply) => {
+    if ((deps.redisReady && !deps.redisReady()) || !(await deps.checkDb())) {
+      return reply.status(503).send({ status: 'unavailable' });
+    }
+    return { status: 'ok' };
+  });
+
   app.get('/api/health/details', async () => {
     const dbOk = await deps.checkDb();
     return {
@@ -139,12 +180,15 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   // ---- Auth ----
   app.post('/api/auth/signup', async (req, reply) => {
-    const rl = await deps.limiter.check(`signup:${req.ip}`, 30, 60_000);
+    const clientIp = resolveClientIp(req, config);
+    const rl = await deps.limiter.check(`signup:${clientIp}`, 30, 60_000);
     if (!rl.allowed) {
       throw new AppError(429, 'rate_limited', 'Too many signup attempts. Try again shortly.', {
         retryAfter: rl.retryAfterSec,
       });
     }
+
+    await turnstile.verify(turnstile.extractToken(req), 'signup', clientIp);
 
     const parsed = signupSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -177,26 +221,39 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
 
   app.post('/api/auth/login', async (req, reply) => {
+    const clientIp = resolveClientIp(req, config);
+    const ipRl = await deps.limiter.check(`login:ip:${clientIp}`, 30, 60_000);
+    if (!ipRl.allowed) {
+      throw new AppError(429, 'rate_limited', 'Too many login attempts. Try again shortly.', {
+        retryAfter: ipRl.retryAfterSec,
+      });
+    }
+
+    await turnstile.verify(turnstile.extractToken(req), 'login', clientIp);
+
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new AppError(400, 'validation_error', parseZodError(parsed.error));
     }
 
     const { email, password } = parsed.data;
-    const rl = await deps.limiter.check(`login:${req.ip}:${email}`, 10, 60_000);
+    const rl = await deps.limiter.check(`login:${clientIp}:${email}`, 10, 60_000);
     if (!rl.allowed) {
       throw new AppError(429, 'rate_limited', 'Too many login attempts. Try again shortly.', {
         retryAfter: rl.retryAfterSec,
       });
     }
 
-    const [user] = await deps.db.select().from(users).where(eq(users.email, email)).limit(1);
-    if (!user) {
-      throw new AppError(401, 'invalid_credentials', 'Invalid email or password');
+    const emailRl = await deps.limiter.check(`login:email:${email}`, 20, 60_000);
+    if (!emailRl.allowed) {
+      throw new AppError(429, 'rate_limited', 'Too many login attempts. Try again shortly.', {
+        retryAfter: emailRl.retryAfterSec,
+      });
     }
 
-    const valid = await deps.auth.verifyPassword(password, user.passwordHash);
-    if (!valid) {
+    const [user] = await deps.db.select().from(users).where(eq(users.email, email)).limit(1);
+    const valid = await deps.auth.verifyPasswordTimingSafe(password, user?.passwordHash);
+    if (!user || !valid) {
       throw new AppError(401, 'invalid_credentials', 'Invalid email or password');
     }
 
@@ -240,7 +297,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       const since = Number.isFinite(sinceParsed) && sinceParsed >= 0 ? sinceParsed : 0;
 
       const limitRaw = req.query.limit;
-      let limit: number | undefined;
+      let limit = 2000;
       if (limitRaw !== undefined) {
         const parsedLimit = Number.parseInt(limitRaw, 10);
         if (Number.isFinite(parsedLimit) && parsedLimit > 0) {
@@ -263,6 +320,13 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     '/api/matches/:id/predictions',
     { preHandler: [requireAuth] },
     async (req, reply) => {
+      const rl = await deps.limiter.check(`pred:${req.params.id}:${req.authUser!.sub}`, 30, 60_000);
+      if (!rl.allowed) {
+        throw new AppError(429, 'rate_limited', 'Too many prediction requests. Try again shortly.', {
+          retryAfter: rl.retryAfterSec,
+        });
+      }
+
       const parsed = createPredictionSchema.safeParse(req.body);
       if (!parsed.success) {
         throw new AppError(400, 'validation_error', parseZodError(parsed.error));
@@ -338,12 +402,17 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     '/api/matches/:id/ask',
     { preHandler: [optionalAuth] },
     async (req) => {
-      const rlKey = req.authUser ? `ask:u:${req.authUser.sub}` : `ask:ip:${req.ip}`;
+      const clientIp = resolveClientIp(req, config);
+      const rlKey = req.authUser ? `ask:u:${req.authUser.sub}` : `ask:ip:${clientIp}`;
       const rl = await deps.limiter.check(rlKey, 20, 60_000);
       if (!rl.allowed) {
         throw new AppError(429, 'rate_limited', 'Too many questions. Wait a moment and ask again.', {
           retryAfter: rl.retryAfterSec,
         });
+      }
+
+      if (!req.authUser) {
+        await turnstile.verify(turnstile.extractToken(req), 'ask', clientIp);
       }
 
       const parsed = askQuestionSchema.safeParse(req.body);
@@ -372,10 +441,19 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   );
 
   // ---- Admin ----
+  // Fly routes commands and simulator status to the Machine holding the Redis lease.
+  // Never replay a mutation after it has reached the simulator.
+  async function flyTarget(replayed: boolean) {
+    if (!config.FLY_MACHINE_ID || replayed || deps.isLeader()) return null;
+    const leader = await deps.currentLeader?.();
+    return leader && leader !== config.FLY_MACHINE_ID && /^[a-z0-9]+$/i.test(leader)
+      ? leader : null;
+  }
+
   app.post<{ Params: { id: string } }>(
     '/api/matches/:id/simulate',
     { preHandler: [requireRole('admin')] },
-    async (req) => {
+    async (req, reply) => {
       const parsed = simulateActionSchema.safeParse(req.body);
       if (!parsed.success) {
         throw new AppError(400, 'validation_error', parseZodError(parsed.error));
@@ -385,11 +463,20 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         throw new AppError(404, 'not_found', 'Simulated match not found');
       }
 
+      // A replica has no authoritative simulator state. Let the load balancer
+      // retry this specific pre-execution failure on the other instance.
+      if (!deps.isLeader()) {
+        const target = await flyTarget(Boolean(req.headers['fly-replay-src']));
+        if (target) return reply.header('fly-replay', `instance=${target}`).send();
+        throw new AppError(503, 'not_simulator_leader', 'Simulator is changing hosts. Try again.');
+      }
       return deps.simulator.handleAdminAction(parsed.data);
     },
   );
 
-  app.get('/api/admin/stats', { preHandler: [requireRole('admin')] }, async () => {
+  app.get('/api/admin/stats', { preHandler: [requireRole('admin')] }, async (req, reply) => {
+    const target = await flyTarget(Boolean(req.headers['fly-replay-src']));
+    if (target) return reply.header('fly-replay', `instance=${target}`).send();
     const demoWatching = await deps.hub.getAggregateConnections('demo');
     return {
       instanceId: config.INSTANCE_ID,
@@ -415,6 +502,14 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
 
   app.post('/api/push/subscribe', { preHandler: [optionalAuth] }, async (req, reply) => {
+    const clientIp = resolveClientIp(req, config);
+    const rl = await deps.limiter.check(`push:sub:${clientIp}`, 20, 60_000);
+    if (!rl.allowed) {
+      throw new AppError(429, 'rate_limited', 'Too many push subscription requests. Try again shortly.', {
+        retryAfter: rl.retryAfterSec,
+      });
+    }
+
     const parsed = pushSubscribeSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new AppError(400, 'validation_error', parseZodError(parsed.error));
@@ -427,12 +522,23 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
     return reply.status(201).send({ ok: true });
   });
 
-  app.delete('/api/push/subscribe', async (req) => {
+  app.delete('/api/push/subscribe', { preHandler: [optionalAuth] }, async (req) => {
+    const clientIp = resolveClientIp(req, config);
+    const rl = await deps.limiter.check(`push:unsub:${clientIp}`, 20, 60_000);
+    if (!rl.allowed) {
+      throw new AppError(429, 'rate_limited', 'Too many push requests. Try again shortly.', {
+        retryAfter: rl.retryAfterSec,
+      });
+    }
+
     const parsed = pushUnsubscribeSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new AppError(400, 'validation_error', parseZodError(parsed.error));
     }
-    await deps.push.unsubscribe(parsed.data.endpoint);
+    await deps.push.unsubscribe(
+      parsed.data.endpoint,
+      req.authUser ? { userId: req.authUser.sub, role: req.authUser.role } : null,
+    );
     return { ok: true };
   });
 

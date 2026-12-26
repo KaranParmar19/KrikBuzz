@@ -84,6 +84,10 @@ async function main() {
 
   let leaderRef: LeaderElector | null = null;
 
+  const allowedOrigins = config.WEB_ORIGIN.split(',')
+    .map((o) => o.trim())
+    .filter((o) => o.length > 0 && o !== '*');
+
   const hub = new WsHub({
     instanceId: config.INSTANCE_ID,
     bus,
@@ -91,6 +95,7 @@ async function main() {
     getMatchInfo: (id) => matchService.getMatchInfoForWs(id),
     fetchBallsSince: (id, since, limit) => matchService.getBallsSince(id, since, limit),
     isLeader: () => leaderRef?.isLeader ?? false,
+    allowedOrigins,
     onError: (err) => console.error('[ws-hub]', err),
   });
 
@@ -159,6 +164,8 @@ async function main() {
     llm,
     isLeader: () => leaderRef?.isLeader ?? false,
     busMode: bus.mode,
+    currentLeader: () => leaderRef!.currentLeader(),
+    redisReady: () => !stateRedis || stateRedis.status === 'ready',
     checkDb: async () => {
       try {
         await dbHandle.pool.query('SELECT 1');

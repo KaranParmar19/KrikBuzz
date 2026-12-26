@@ -19,6 +19,9 @@ export function createDb(databaseUrl: string): DbHandle {
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
   });
+  pool.on('error', (err) => {
+    console.error('[db-pool] Unexpected idle client error:', err.message);
+  });
   const db = drizzle(pool, { schema });
   return {
     pool,
