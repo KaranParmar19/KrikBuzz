@@ -1,27 +1,46 @@
 # Krikbuzz Live
 
-For a local walkthrough, start with [the hackathon demo guide](./DEMO.md). For a public release, use [the Fly.io deployment guide](./DEPLOY.md) with a separate production database and credentials.
+Krikbuzz Live is a real-time cricket match centre built for live ball-by-ball play, fan predictions, moderated chat, grounded match Q&A, and offline recovery. By default, it runs a fictional match between Monsoon XI and Heatwave XI so anyone can test live updates, reconnect replay, and multi-instance failover locally without external feeds.
 
-A real-time, mobile-first cricket match centre built for concurrent fan traffic: sub-second WebSocket fan-out across horizontally scaled API instances, gap-free reconnect replay, over-by-over predictions with live leaderboard, moderated fan chat with sliding-window rate limiting, grounded match Q&A, offline PWA support, voice Q&A, and wicket push notifications.
+- Local walkthrough: [DEMO.md](./DEMO.md)
+- Production release on Fly.io: [DEPLOY.md](./DEPLOY.md)
+- Distributed system design: [ARCHITECTURE.md](./ARCHITECTURE.md)
+- Visual system, contrast ratios, and layout notes: [DESIGN.md](./DESIGN.md)
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the distributed system design and [DESIGN.md](./DESIGN.md) for the visual system, navigation and contrast calculations.
+## What the app does
 
-## Stack
+The leader server writes every delivery to PostgreSQL first, then fans it out over Redis pub/sub to every API instance. Clients connect over WebSockets with a sequence cursor (`since`), so brief network drops or server restarts replay missed balls in order with no duplicates.
 
-- **Monorepo:** TypeScript + npm workspaces (`packages/shared`, `apps/server`, `apps/web`)
-- **Backend:** Fastify 5, native `ws`, Drizzle ORM on Postgres 16, `ioredis` pub/sub + leader lease on Redis 7, `jose` (HS256 JWT), `bcryptjs`, `web-push`, Zod
-- **Frontend:** React 18, Vite 6, React Router 6, TanStack Query, Zustand, `vite-plugin-pwa` (custom Workbox `injectManifest` service worker), self-hosted Barlow Condensed and Hind fonts
-- **AI:** Google Gemini REST API (`gemini-2.5-flash` and `gemini-2.5-flash-lite`) with strict JSON schema responses, numeric grounding verification, micro-batched non-blocking commentary, and deterministic fallbacks
+Fans can sign up, pick run ranges for upcoming overs (`0-5`, `6-10`, `11+`), compete on the live leaderboard, chat with sliding-window rate limits and moderation, and ask match questions backed by computed scorecard facts. An installed PWA service worker keeps the app shell, team artwork, fonts, and last saved match snapshot available offline.
 
-## Quick Start (Local Development)
+## Repository layout
 
-1. Start Postgres 16 (port `5433`) and Redis 7 (port `6380`):
+| Path | Responsibility |
+| --- | --- |
+| `packages/shared` | Shared TypeScript types, prediction bucket rules, scorecard calculator, and Zod request schemas |
+| `apps/server` | Fastify 5 HTTP API, native `ws` WebSocket hub, Drizzle ORM schema/migrations, simulator, AI services, and security middleware |
+| `apps/web` | React 18 + Vite 6 single-page PWA with live scoreboard, commentary feed, runs-per-over chart, predictions, chat, Ask Krikbuzz, and referee admin panel |
+| `scripts` | Database init SQL, live API/WS contract smoke script (`contract-check.ts`), WebSocket load test (`loadtest.ts`), and headless Chrome E2E suite (`e2e.mjs`) |
+
+## Tech stack
+
+The project is a TypeScript npm-workspaces monorepo targeting Node 22.
+
+- Backend: Fastify 5, native `ws`, Drizzle ORM with PostgreSQL 16, `ioredis` with Redis 7 (pub/sub, leader lease, atomic Lua rate limiting, presence), `jose` (`HS256` user JWTs and `RS256` Cloudflare Access verification), `bcryptjs`, `web-push`, and Zod 4.
+- Frontend: React 18, Vite 6, React Router 7, TanStack Query 5, Zustand 5, `vite-plugin-pwa` (Workbox `injectManifest` service worker), and self-hosted Barlow Condensed and Hind fonts.
+- AI: Google Gemini REST API (`gemini-2.5-flash` and `gemini-2.5-flash-lite`) using structured JSON responses, numeric grounding checks against stored match facts, and deterministic local fallbacks when no API key is configured.
+
+## Run locally
+
+Prerequisites: Node 22, npm, and Docker Desktop (for PostgreSQL 16 on port `5433` and Redis 7 on port `6380`).
+
+1. Start PostgreSQL and Redis:
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 ```
 
-2. Install dependencies and create `.env` in the server workspace:
+2. Install dependencies, build the shared workspace, and create the server environment file:
 
 ```bash
 npm ci
@@ -29,91 +48,120 @@ npm run build --workspace=@krikbuzz/shared
 cp .env.example apps/server/.env
 ```
 
-Set `GEMINI_API_KEY` in `apps/server/.env` for Gemini. With no key, the server uses template commentary and deterministic answers. Docker Compose reads the root `.env` instead.
+On Windows PowerShell, use `Copy-Item .env.example apps/server/.env` if `cp` is not available. Leave `GEMINI_API_KEY` empty to run with template commentary and deterministic Q&A. Docker Compose reads the root `.env` file when running containerized stacks.
 
-3. Run the backend and frontend dev servers:
+3. Start the backend and frontend dev servers in separate terminals:
 
 ```bash
 npm run dev:server
 npm run dev:web
 ```
 
-- API + WebSocket server: `http://localhost:8080`
-- Vite dev client (proxies `/api` and `/ws`): `http://localhost:5173`
+- Web client (Vite, proxies `/api` and `/ws`): `http://localhost:5173`
+- API and WebSocket server: `http://localhost:8080`
 
-## Scaled 2-Instance Demo (G1: Redis Pub/Sub + Nginx LB)
+### Default local referee account
 
-Run two identical API/WebSocket instances behind Nginx on `http://localhost:8080` with Postgres and Redis. Use a separate Compose project from the development databases:
-
-```bash
-docker compose -p krikbuzz-demo -f docker-compose.scale.yml up -d --build --wait
-```
-
-Exactly one instance holds the Redis leader lease (`kb:leader:sim`, 10 s TTL, renewed every 3 s) and drives the `demo` ball simulator, prediction scoring, AI commentary batcher, innings summaries, and wicket push dispatch. Killing the leader container causes the surviving instance to take over automatically within ~10 s with contiguous monotonic `seq` values.
-
-## Environment Variables
-
-See [.env.example](./.env.example) for the complete list:
-
-| Variable | Description |
-| --- | --- |
-| `PORT`, `HOST`, `INSTANCE_ID` | HTTP listen address and unique node identifier |
-| `DATABASE_URL` | Postgres 16 connection string |
-| `TEST_DATABASE_URL` | Separate Postgres database for contract tests (`krikbuzz_test`) |
-| `REDIS_URL` | Optional in single-instance dev; required for multi-instance G1 scaling |
-| `JWT_SECRET` | Secret for HS256 Bearer tokens (minimum 32 characters in production) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Admin account seeded idempotently on boot |
-| `WEB_ORIGIN` | Comma-separated CORS allowlist |
-| `SIM_ENABLED`, `SIM_INTERVAL_MS`, `SIM_SEED`, `DEMO_OVERS` | Demo simulator controls (interval clamped to 200..3000 ms) |
-| `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_MODEL_FAST` | AI provider configuration (`gemini` or `fake`) |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional Web Push VAPID keys (`npx web-push generate-vapid-keys`) |
-
-### Admin credentials for a fresh local database
+On first boot against an empty database, the server seeds one admin user:
 
 - Email: `admin@krikbuzz.local`
-- Password with the example environment file: `change-me-admin-password-123`
-- Password with no environment file or overrides: `admin-change-me-123`
+- Password when using `.env.example`: `change-me-admin-password-123`
+- Password with no env file or overrides: `admin-change-me-123`
 
-The seed runs on first boot. Changing environment variables later does not reset an existing account. Configure unique admin credentials and a private JWT secret before any external deployment.
+Seeding runs only when that account does not exist yet. Editing `ADMIN_PASSWORD` later does not reset an existing user. Always use unique credentials and a strong `JWT_SECRET` outside local development.
 
-## API & WebSocket Contract
+## Run the 2-instance scaled demo
 
-- `GET /api/health` -> `{"status":"ok"}`
-- `GET /api/ready` checks database availability and the configured Redis connection. Returns 503 when unavailable.
-- `POST /api/auth/signup` `{email, password, name}` -> `201 {token, user}`
-- `POST /api/auth/login` `{email, password}` -> `200 {token, user}` (Bearer token auth)
-- `GET /api/matches` -> `{"matches":[...]}`
-- `GET /api/matches/:id` -> match detail, scorecard, and active `predictionWindow`
-- `GET /api/matches/:id/balls?since=<seq>` -> `{"balls":[...]}` (every ball with `seq > since`, ascending)
-- `WS /ws?matchId=<id>&since=<seq>` -> sends `{"type":"hello", ...}`, replays missed balls in ascending order, then streams live balls. **Only `type: "ball"` messages contain a top-level `seq` field.**
-- `POST /api/matches/:id/predictions` `{innings, over, bucket}` (auth) -> `bucket` in `"0-5" | "6-10" | "11+"`.
-  - **Indexing note:** `over` is **0-based** everywhere in the API and WebSocket payload (ball `4.3` has `over: 4, ball: 3`, and predictions for the 5th over use `over: 4`).
-  - Locked at the first delivery of that over (including wides/no-balls). Scoring: `10` points exact, `3` points adjacent bucket, `0` otherwise.
-- `GET /api/matches/:id/leaderboard` -> `{"leaderboard":[...], "me": ... | null}`
-- `POST /api/matches/:id/chat` `{text}` (auth) -> `201 {message}`, `429` over 5 messages per 10 s (with `Retry-After`), `422` when blocked by moderation
-- `POST /api/matches/:id/ask` `{question}` -> `{"answer":"...", "grounded": true|false, "asOfSeq": n}`
-- `POST /api/matches/:id/simulate` (admin only) -> `{action: "step"|"speed"|"pause"|"resume"|"new_cycle", count?, intervalMs?, force?}`
-- `GET /api/matches/:id/summaries` -> AI / deterministic 3-highlight innings summaries
-- `GET /api/push/vapid-key`, `POST /api/push/subscribe`, `DELETE /api/push/subscribe` -> wicket Web Push subscriptions
-
-## Testing & Verification
+To test horizontal fan-out and automatic leader failover locally, run two API containers behind Nginx on `http://localhost:8080`. Use a separate Compose project name so the demo database stays isolated from development:
 
 ```bash
-npm run build
-npm run typecheck
-npm run lint
-npm test                 # Unit tests across shared, server and web workspaces
-npm run test:contract    # Integration and routing tests against disposable Postgres
-npm run test:e2e         # Compiled server and SPA, headless Chrome, disposable Postgres and Redis
-npx tsx scripts/contract-check.ts                          # Live smoke check against BASE_URL
+docker compose --env-file .env.example -p krikbuzz-demo -f docker-compose.scale.yml up -d --build --wait
+```
+
+One API instance holds the Redis lease `kb:leader:sim` (10 s TTL, renewed every 3 s) and drives the simulator, over scoring, commentary batching, innings summaries, and wicket push notifications. Stopping the leader lets the surviving instance claim the lease within roughly 10 s, rebuild state from PostgreSQL, and continue emitting contiguous `seq` numbers.
+
+Stop the demo without deleting its database volume:
+
+```bash
+docker compose --env-file .env.example -p krikbuzz-demo -f docker-compose.scale.yml down
+```
+
+## Security and authorization
+
+The backend enforces authentication, authorization, input validation, and abuse controls directly in `apps/server/src`:
+
+- JWT authentication uses `HS256` tokens with strict issuer (`krikbuzz-live`) and audience (`krikbuzz-api`) checks. Privileged admin routes (`/api/matches/:id/simulate`, `/api/admin/stats`) re-check the user's live role in PostgreSQL so demoted or deleted admins lose access immediately.
+- Login uses constant-latency password comparison (`verifyPasswordTimingSafe`) to avoid email-existence timing leaks, combined with three-layer rate limits (per IP, per IP and email, and per email).
+- Sliding-window rate limits run via an atomic Redis Lua script (`EVAL`) to avoid concurrent check-then-write races, with bounded key eviction in the in-memory fallback.
+- Web Push subscriptions accept public `https://` endpoints only (blocking loopback, RFC1918 private ranges, IPv6 ULA/link-local addresses, cloud metadata IPs, and embedded credentials) and enforce user ownership on update and delete.
+- WebSocket upgrades validate the `Origin` header against `WEB_ORIGIN`, reject malformed upgrade URLs, and cap per-socket buffering at 2,000 pending messages and 1 MB of outbound backpressure.
+- Proxy trust (`trustProxy`) accepts forwarded headers only from loopback or private proxy hops. Setting `TRUST_CLOUDFLARE_PROXY=true` reads a validated `CF-Connecting-IP` header only when the direct socket peer is a trusted proxy.
+- Optional Cloudflare Turnstile verification (`TURNSTILE_SECRET` + `TURNSTILE_HOSTNAMES`) gates signup (`action="signup"`), login (`action="login"`), and unauthenticated match questions (`action="ask"`) fail-closed via Cloudflare Siteverify. Production config rejects `localhost` or `127.0.0.1` in `TURNSTILE_HOSTNAMES`.
+- Optional Cloudflare Access verification (`CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`) validates `Cf-Access-Jwt-Assertion` (`RS256` via team JWKS) on admin endpoints.
+
+## Environment variables
+
+See [.env.example](./.env.example) for defaults and formatting.
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT`, `HOST`, `INSTANCE_ID` | Listen address and node identifier (`FLY_MACHINE_ID` overrides `INSTANCE_ID` on Fly.io) |
+| `DATABASE_URL` | PostgreSQL 16 connection string |
+| `TEST_DATABASE_URL` | Separate disposable PostgreSQL database for contract tests (`krikbuzz_test`) |
+| `REDIS_URL` | Optional in single-instance dev; required for multi-instance fan-out and Fly replicas |
+| `JWT_SECRET` | Secret for `HS256` Bearer tokens (at least 32 characters in production, non-placeholder) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Seeded referee account (production forbids `admin@krikbuzz.local` and weak defaults) |
+| `WEB_ORIGIN` | Comma-separated origin allowlist for HTTP CORS and WebSocket upgrades |
+| `SIM_ENABLED`, `SIM_INTERVAL_MS`, `SIM_SEED`, `DEMO_OVERS` | Demo simulator settings (delivery interval clamped to 200 to 3000 ms) |
+| `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_MODEL_FAST` | AI provider mode (`gemini` or `fake`) and model names |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional Web Push VAPID keys (`npx web-push generate-vapid-keys`) |
+| `TRUST_CLOUDFLARE_PROXY` | Set `true` behind Cloudflare to read `CF-Connecting-IP` from trusted proxy hops |
+| `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES` | Optional Cloudflare Turnstile secret and comma-separated allowed frontend hostnames |
+| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | Optional Cloudflare Access team hostname (`*.cloudflareaccess.com`) and audience tag for admin routes |
+
+## HTTP and WebSocket API
+
+All API errors return JSON with `{ "error": "<code>", "message": "<text>" }`.
+
+- `GET /api/health` returns `{"status":"ok"}`.
+- `GET /api/ready` checks PostgreSQL and Redis readiness, returning `503` when either is unavailable.
+- `GET /api/health/details` reports instance ID, bus mode, leader state, local WebSocket count, LLM provider, and DB status.
+- `POST /api/auth/signup` with `{email, password, name}` returns `201 {token, user}`.
+- `POST /api/auth/login` with `{email, password}` returns `200 {token, user}`.
+- `GET /api/auth/me` (auth) returns the current user from PostgreSQL.
+- `GET /api/matches` returns `{"matches":[...]}`.
+- `GET /api/matches/:id` returns match detail, full scorecard, crease state, and active `predictionWindow`.
+- `GET /api/matches/:id/balls?since=<seq>&limit=<n>` returns balls with `seq > since` in ascending order (capped at 2,000 per request).
+- `GET /api/matches/:id/summaries` returns 3-highlight innings summaries.
+- `POST /api/matches/:id/predictions` (auth) with `{innings, over, bucket}` accepts `"0-5"`, `"6-10"`, or `"11+"`. Overs are 0-based everywhere (ball `4.3` is `over: 4, ball: 3`, and predicting the 5th over uses `over: 4`). Picks lock on the first delivery of that over, including wides and no-balls. Exact picks earn 10 points; adjacent buckets earn 3 points.
+- `GET /api/matches/:id/predictions/me` (auth) returns the signed-in user's predictions for the active cycle.
+- `GET /api/matches/:id/leaderboard` returns `{"leaderboard":[...], "me": ... | null}`.
+- `GET /api/matches/:id/chat?limit=<n>` returns recent chat messages (up to 100).
+- `POST /api/matches/:id/chat` (auth) with `{text}` returns `201 {message}`, `429` with `Retry-After` above 5 messages per 10 s, or `422` when blocked by moderation.
+- `POST /api/matches/:id/ask` with `{question}` returns `{"answer":"...", "grounded": true|false, "asOfSeq": n}`.
+- `POST /api/matches/:id/simulate` (admin) accepts `{action: "step"|"speed"|"pause"|"resume"|"new_cycle", count?, intervalMs?, force?}`.
+- `GET /api/admin/stats` (admin) returns instance, aggregate connection, and simulator status.
+- `GET /api/push/vapid-key`, `POST /api/push/subscribe`, `DELETE /api/push/subscribe` manage wicket push subscriptions.
+- `WS /ws?matchId=<id>&since=<seq>` sends `{"type":"hello", ...}`, replays missed balls in ascending order, and then streams live messages. Only `type: "ball"` frames carry a top-level `seq` field.
+
+## Testing and verification
+
+```bash
+npm run build            # Build shared, server, and web (including PWA service worker)
+npm run typecheck        # Type-check all three workspaces
+npm run lint             # ESLint across the repository
+npm test                 # Unit tests (shared, server, security, web)
+npm run test:contract    # Integration tests against disposable TEST_DATABASE_URL
+npm run test:e2e         # Compiled server + SPA in headless Chrome against disposable Docker Postgres/Redis
+npx tsx scripts/contract-check.ts
 npx tsx scripts/loadtest.ts --url ws://localhost:8080 --clients 50 --duration 20
 ```
 
-The contract suite clears its test tables. Point `TEST_DATABASE_URL` only at a disposable database. The browser suite needs a completed build, Docker and a local Chrome installation. It creates its own databases and accounts and binds a temporary server to loopback. Set `E2E_CHROME_CHANNEL=msedge` to use installed Edge or `E2E_PORT` to override port 18945.
+Warning: `npm run test:contract` truncates its tables before running. Point `TEST_DATABASE_URL` only at a disposable database. `npm run test:e2e` requires a completed build, Docker, and local Chrome (set `E2E_CHROME_CHANNEL=msedge` to use Edge or `E2E_PORT` to override port `18945`).
 
-## Historical load-test and failover results
+## Measured load-test and failover results
 
-All measurements below were collected locally against `docker-compose.scale.yml` (2 Node 22 API containers + Nginx 1.27 load balancer + Postgres 16 + Redis 7 on Windows Docker Desktop):
+These measurements were recorded locally against `docker-compose.scale.yml` (two Node 22 API containers, Nginx 1.27, PostgreSQL 16, and Redis 7 on Windows Docker Desktop):
 
 | Scenario | Full-Fanout Balls | Spread (p50 / p95 / max) | Missed Seqs | Duplicates | Reconnect Replay (10 clients, 10 s offline) | Result |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -121,10 +169,12 @@ All measurements below were collected locally against `docker-compose.scale.yml`
 | 2 instances + Nginx + Redis, 50 clients | 7 | 6 ms / 7 ms / 7 ms | 0 | 0 | 0/10 failures | PASS |
 | 2 instances + Nginx + Redis, 500 clients | 7 | 40 ms / 43 ms / 43 ms | 0 | 0 | 0/10 failures | PASS |
 
-**Leader failover test (`docker-compose.scale.yml`):**
-- Killed `api1` (active leader) at `seq = 145`.
-- Within 13 s, `api2` acquired `kb:leader:sim`, rebuilt simulator state from Postgres, and emitted balls `146..162` contiguously with zero gaps or duplicates (`Contiguous monotonic seqs: True`).
+Leader failover check (`docker-compose.scale.yml`): stopping `api1` while active at `seq = 145` let `api2` acquire `kb:leader:sim` within 13 s, rebuild simulator state from PostgreSQL, and emit balls `146..162` contiguously with zero gaps or duplicates.
 
-## Design & Accessibility
+## Design and accessibility
 
-Open `/` for the simulated match centre or `/matches` for all matches. The daylight and night themes, responsive scoreboard, keyboard navigation, reduced motion and text contrast are described in [DESIGN.md](./DESIGN.md).
+Open `/` for the live simulated match centre, `/matches` for the match list, or `/m/:id` for a specific match. Predictions, fan chat, and Ask Krikbuzz share the match URL (`?view=predict`, `?view=chat`, `?view=ask`) so switching views keeps the WebSocket connection open.
+
+The interface ships both daylight and night themes using verified WCAG AA contrast pairs from [DESIGN.md](./DESIGN.md), including `#0c1224` on `#faf8f1` (17.53:1) in daylight and `#fff9ec` on `#0b1225` (17.75:1) at night. Tabs support arrow keys, `Home`, and `End`; ball outcomes pair text with color so status never depends on hue alone; live announcements stay separate from decorative artwork.
+
+Animations honor `prefers-reduced-motion: reduce`. On narrow screens, view navigation moves to a bottom bar paired with a compact scoreboard so typing areas stay reachable.
