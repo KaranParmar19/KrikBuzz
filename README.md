@@ -1,8 +1,10 @@
 # Krikbuzz Live
 
+For a local walkthrough, start with [the hackathon demo guide](./DEMO.md). For a public release, use [the Fly.io deployment guide](./DEPLOY.md) with a separate production database and credentials.
+
 A real-time, mobile-first cricket match centre built for concurrent fan traffic: sub-second WebSocket fan-out across horizontally scaled API instances, gap-free reconnect replay, over-by-over predictions with live leaderboard, moderated fan chat with sliding-window rate limiting, grounded match Q&A, offline PWA support, voice Q&A, and wicket push notifications.
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for the distributed system design and [DESIGN.md](./DESIGN.md) for the visual system, WCAG AA contrast verification, and one-line decision rationale.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the distributed system design and [DESIGN.md](./DESIGN.md) for the visual system, navigation and contrast calculations.
 
 ## Stack
 
@@ -19,14 +21,15 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the distributed system design and [
 docker compose up -d
 ```
 
-2. Install dependencies and create `.env`:
+2. Install dependencies and create `.env` in the server workspace:
 
 ```bash
-npm install
-cp .env.example .env
+npm ci
+npm run build --workspace=@krikbuzz/shared
+cp .env.example apps/server/.env
 ```
 
-Set `GEMINI_API_KEY` in `.env` (or set `LLM_PROVIDER=fake` to run locally without an API key).
+Set `GEMINI_API_KEY` in `apps/server/.env` for Gemini. With no key, the server uses template commentary and deterministic answers. Docker Compose reads the root `.env` instead.
 
 3. Run the backend and frontend dev servers:
 
@@ -40,10 +43,10 @@ npm run dev:web
 
 ## Scaled 2-Instance Demo (G1: Redis Pub/Sub + Nginx LB)
 
-Run two identical API/WebSocket instances behind Nginx on `http://localhost:8080` with Postgres and Redis:
+Run two identical API/WebSocket instances behind Nginx on `http://localhost:8080` with Postgres and Redis. Use a separate Compose project from the development databases:
 
 ```bash
-docker compose -f docker-compose.scale.yml up -d --build
+docker compose -p krikbuzz-demo -f docker-compose.scale.yml up -d --build --wait
 ```
 
 Exactly one instance holds the Redis leader lease (`kb:leader:sim`, 10 s TTL, renewed every 3 s) and drives the `demo` ball simulator, prediction scoring, AI commentary batcher, innings summaries, and wicket push dispatch. Killing the leader container causes the surviving instance to take over automatically within ~10 s with contiguous monotonic `seq` values.
@@ -58,23 +61,25 @@ See [.env.example](./.env.example) for the complete list:
 | `DATABASE_URL` | Postgres 16 connection string |
 | `TEST_DATABASE_URL` | Separate Postgres database for contract tests (`krikbuzz_test`) |
 | `REDIS_URL` | Optional in single-instance dev; required for multi-instance G1 scaling |
-| `JWT_SECRET` | Secret for HS256 Bearer tokens (min 16 chars; use 32+ random chars in prod) |
+| `JWT_SECRET` | Secret for HS256 Bearer tokens (minimum 32 characters in production) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Admin account seeded idempotently on boot |
 | `WEB_ORIGIN` | Comma-separated CORS allowlist |
 | `SIM_ENABLED`, `SIM_INTERVAL_MS`, `SIM_SEED`, `DEMO_OVERS` | Demo simulator controls (interval clamped to 200..3000 ms) |
 | `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_MODEL_FAST` | AI provider configuration (`gemini` or `fake`) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Optional Web Push VAPID keys (`npx web-push generate-vapid-keys`) |
 
-### Admin Credentials (Local Defaults)
+### Admin credentials for a fresh local database
 
 - Email: `admin@krikbuzz.local`
-- Password: `admin-change-me-123`
+- Password with the example environment file: `change-me-admin-password-123`
+- Password with no environment file or overrides: `admin-change-me-123`
 
-Override `ADMIN_EMAIL` and `ADMIN_PASSWORD` in production deployments.
+The seed runs on first boot. Changing environment variables later does not reset an existing account. Configure unique admin credentials and a private JWT secret before any external deployment.
 
 ## API & WebSocket Contract
 
 - `GET /api/health` -> `{"status":"ok"}`
+- `GET /api/ready` checks database availability and the configured Redis connection. Returns 503 when unavailable.
 - `POST /api/auth/signup` `{email, password, name}` -> `201 {token, user}`
 - `POST /api/auth/login` `{email, password}` -> `200 {token, user}` (Bearer token auth)
 - `GET /api/matches` -> `{"matches":[...]}`
@@ -97,13 +102,16 @@ Override `ADMIN_EMAIL` and `ADMIN_PASSWORD` in production deployments.
 npm run build
 npm run typecheck
 npm run lint
-npm test                 # 17 unit tests (shared score reducer, buckets, simulator, AI grounding, moderation)
-npm run test:contract    # 8 integration/contract tests against Postgres
+npm test                 # Unit tests across shared, server and web workspaces
+npm run test:contract    # Integration and routing tests against disposable Postgres
+npm run test:e2e         # Compiled server and SPA, headless Chrome, disposable Postgres and Redis
 npx tsx scripts/contract-check.ts                          # Live smoke check against BASE_URL
 npx tsx scripts/loadtest.ts --url ws://localhost:8080 --clients 50 --duration 20
 ```
 
-## Measured Load-Test & Failover Results
+The contract suite clears its test tables. Point `TEST_DATABASE_URL` only at a disposable database. The browser suite needs a completed build, Docker and a local Chrome installation. It creates its own databases and accounts and binds a temporary server to loopback. Set `E2E_CHROME_CHANNEL=msedge` to use installed Edge or `E2E_PORT` to override port 18945.
+
+## Historical load-test and failover results
 
 All measurements below were collected locally against `docker-compose.scale.yml` (2 Node 22 API containers + Nginx 1.27 load balancer + Postgres 16 + Redis 7 on Windows Docker Desktop):
 
@@ -119,6 +127,4 @@ All measurements below were collected locally against `docker-compose.scale.yml`
 
 ## Design & Accessibility
 
-Every UI choice is documented with a one-line rationale in [DESIGN.md](./DESIGN.md) and audited in `anti-slop/delivery-gate-001.md`:
-- Floodlit night-match dark default (`#0E1512` base, `#F2EFE6` chalk numerals, `#FF5A4E` leather red single accent) plus a full daylight warm-paper theme toggle (`#F6F3EA` base, `#121A16` ink), all verified with `contrast-check.py` (text >= 4.5:1, non-text borders/focus rings >= 3:1).
-- Self-hosted tabular scoreboard numerals (`Barlow Condensed`) and `Hind` body copy, zero decorative emoji, zero glass/glow/gradient bloat, 44 px minimum tap targets, ARIA tabs on mobile, and `prefers-reduced-motion` support.
+Open `/` for the simulated match centre or `/matches` for all matches. The daylight and night themes, responsive scoreboard, keyboard navigation, reduced motion and text contrast are described in [DESIGN.md](./DESIGN.md).
