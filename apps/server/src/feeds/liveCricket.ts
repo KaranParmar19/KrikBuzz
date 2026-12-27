@@ -695,6 +695,7 @@ export class LiveCricketFeedService {
   private headerMeta = new Map<string, EspnHeaderMeta>();
   private summaryCache = new Map<string, { data: EspnSummaryData; fetchedAt: number }>();
   private playByPlayCache = new Map<string, { data: EspnPlayByPlayData; fetchedAt: number }>();
+  private readonly logoValidityCache = new Map<string, boolean>();
   private readonly timelines = new Map<string, LiveScoreTick[]>();
 
   constructor(
@@ -883,6 +884,23 @@ export class LiveCricketFeedService {
     }
   }
 
+  private async isLogoValid(url: string, fetchImpl: typeof fetch): Promise<boolean> {
+    const cached = this.logoValidityCache.get(url);
+    if (cached !== undefined) return cached;
+    try {
+      const res = await fetchImpl(url, {
+        method: 'HEAD',
+        signal: AbortSignal.timeout(2_500),
+      });
+      const ok = res.ok;
+      this.logoValidityCache.set(url, ok);
+      return ok;
+    } catch {
+      this.logoValidityCache.set(url, false);
+      return false;
+    }
+  }
+
   async getLiveScores(forceRefresh = false): Promise<LiveScoresResponse> {
     const now = Date.now();
     if (!forceRefresh && this.cached && now - this.cached.fetchedAt < CACHE_TTL_MS) {
@@ -942,6 +960,25 @@ export class LiveCricketFeedService {
           m.category = info.category;
           m.country = info.country;
           m.groupLabel = info.groupLabel;
+          // Domestic state/club fixtures on ESPN return 404 for teamlogos/cricket/500/*.png.
+          if (m.category === 'domestic') {
+            m.teamALogo = undefined;
+            m.teamBLogo = undefined;
+          }
+        }
+
+        // Verify remaining international/league crest URLs server-side (cached) so browsers never log 404s.
+        if (!this.options.fetchImpl) {
+          const urlsToCheck = new Set<string>();
+          for (const m of parsed.matches) {
+            if (m.teamALogo) urlsToCheck.add(m.teamALogo);
+            if (m.teamBLogo) urlsToCheck.add(m.teamBLogo);
+          }
+          await Promise.all([...urlsToCheck].map((u) => this.isLogoValid(u, fetchImpl)));
+          for (const m of parsed.matches) {
+            if (m.teamALogo && !this.logoValidityCache.get(m.teamALogo)) m.teamALogo = undefined;
+            if (m.teamBLogo && !this.logoValidityCache.get(m.teamBLogo)) m.teamBLogo = undefined;
+          }
         }
 
         // Order systematically: live international & top leagues first, then domestic, then upcoming.

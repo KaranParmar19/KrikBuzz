@@ -150,14 +150,17 @@ export class CommentaryBatcher {
       const generated = await this.generateForBatch(batch);
       for (const ball of batch) {
         const line = generated.get(ball.seq);
-        if (line) {
-          await this.onResult(ball.matchId, line);
-        } else {
-          await this.onResult(ball.matchId, {
-            ballSeq: ball.seq,
-            text: templateCommentary(ball),
-            source: 'template',
-          });
+        const payload: CommentaryLineResult = line ?? {
+          ballSeq: ball.seq,
+          text: templateCommentary(ball),
+          source: 'template',
+        };
+        try {
+          await this.onResult(ball.matchId, payload);
+        } catch (err) {
+          this.onWarn?.(
+            `Commentary persist failed for ${ball.matchId}#${ball.seq}: ${err instanceof Error ? err.message : String(err)}`,
+          );
         }
       }
     } finally {
