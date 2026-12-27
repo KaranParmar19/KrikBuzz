@@ -18,6 +18,8 @@ interface GoogleAccountsId {
     client_id: string;
     callback: (response: GoogleCredentialResponse) => void;
     auto_select?: boolean;
+    ux_mode?: 'popup' | 'redirect';
+    itp_support?: boolean;
   }) => void;
   renderButton: (
     parent: HTMLElement,
@@ -104,6 +106,8 @@ export function AuthPage({ mode }: AuthPageProps) {
         container.innerHTML = '';
         window.google.accounts.id.initialize({
           client_id: googleClientId,
+          ux_mode: 'popup',
+          itp_support: true,
           callback: async (response) => {
             if (!response.credential) {
               setError('Google sign-in did not return a valid token. Try again.');

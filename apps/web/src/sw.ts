@@ -14,12 +14,12 @@ cleanupOutdatedCaches();
 
 precacheAndRoute(self.__WB_MANIFEST);
 
-// SPA navigation fallback, excluding API and WebSocket paths.
+// SPA navigation fallback, excluding API, WebSocket, and auth routes (auth routes must always use fresh server COOP headers).
 try {
   const navHandler = createHandlerBoundToURL('/index.html');
   registerRoute(
     new NavigationRoute(navHandler, {
-      denylist: [/^\/api\//, /^\/ws/],
+      denylist: [/^\/api\//, /^\/ws/, /^\/login/, /^\/signup/],
     }),
   );
 } catch {
