@@ -1,50 +1,89 @@
-# Publish Krikbuzz Live
+# Deploy Krikbuzz Live
 
-Use the existing Fly.io configuration for a single HTTPS origin serving React, Fastify, the service worker and WebSockets. The app runs a simulated match. The [local demo](DEMO.md) is for rehearsals only.
+Krikbuzz Live ships as a single production Docker image ([Dockerfile](Dockerfile)) that builds the React frontend (`apps/web/dist`) and serves the frontend, Fastify REST API, and WebSockets together on port `8080` (`STATIC_DIR=/app/apps/web/dist`).
 
-## Prepare the environment
+You need three pieces in production:
+1. One Docker web service running `Dockerfile` on port `8080`
+2. One PostgreSQL 16 database (`DATABASE_URL`)
+3. One Redis 7 instance (`REDIS_URL`, optional for a single instance, required for multi-instance fan-out and rate limiting)
 
-1. Choose a unique Fly app name and an organization you control. Review hosting costs for two always-on Machines, PostgreSQL and Redis. The default region in `fly.toml` is Mumbai.
-2. Provision a dedicated PostgreSQL database and a dedicated Redis service near the app. Use private networking or provider-verified TLS connections. The database user needs permission to run the startup migrations. Redis must support persistent connections, pub/sub and Lua. Leave room for 20 PostgreSQL connections per Machine and rolling updates.
-3. Install the Fly CLI and sign in. In PowerShell at the project root, choose your actual app name. Skip creation for an existing app you own.
+## Required Environment Variables
+
+Set these in your hosting dashboard (never commit `.env` files):
+
+```dotenv
+NODE_ENV=production
+HOST=0.0.0.0
+PORT=8080
+STATIC_DIR=/app/apps/web/dist
+
+DATABASE_URL=<managed Postgres connection URL>
+REDIS_URL=<managed Redis connection URL>
+
+JWT_SECRET=<generate 32+ random bytes as hex>
+ADMIN_EMAIL=<your referee admin email>
+ADMIN_PASSWORD=<strong 20+ character password>
+ADMIN_NAME=Match Referee
+
+WEB_ORIGIN=https://<your-deployed-domain>
+
+# Google OAuth Sign-In (optional)
+GOOGLE_CLIENT_ID=<your-id>.apps.googleusercontent.com
+
+# Gemini AI Live Match Q&A (optional)
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=<your-gemini-api-key>
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL_FAST=gemini-3.5-flash-lite
+
+# Cloudflare Proxy / Turnstile (optional when behind Cloudflare)
+TRUST_CLOUDFLARE_PROXY=false
+```
+
+Generate a production `JWT_SECRET` locally with:
 
 ```powershell
-$app = 'your-unique-app-name'
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+## Option 1: Deploy on Railway or Render (Fastest, GitHub Auto-Deploy)
+
+1. Connect your GitHub repo (`KaranParmar19/KrikBuzz`) to Railway (https://railway.com) or Render (https://render.com).
+2. Add a **PostgreSQL** database and a **Redis** service in the same project.
+3. Add a **Web Service** from the GitHub repo using **Docker** (`Dockerfile` at the repo root, port `8080`, health check path `/api/ready`).
+4. Paste the environment variables above into the Web Service settings (link `DATABASE_URL` and `REDIS_URL` from your managed services, and set `WEB_ORIGIN` to the generated `https://...` URL with no trailing slash).
+5. Deploy. On first boot the server runs Drizzle SQL migrations and seeds the admin account automatically.
+
+## Option 2: Deploy on Fly.io (`fly.toml` Included)
+
+The repository includes [fly.toml](fly.toml) configured for Mumbai (`bom`) with `/api/ready` health checks.
+
+```powershell
+$app = 'your-unique-krikbuzz-app'
 fly apps create $app
 ```
 
-4. Prepare a private file named `.env.production` with one assignment per line. Replace every placeholder. Keep it out of the submission, logs and source control. Generate independent random values in a password manager.
-
-```dotenv
-DATABASE_URL=<dedicated PostgreSQL connection URL>
-REDIS_URL=<dedicated Redis connection URL>
-JWT_SECRET=<at least 32 random bytes encoded as hex>
-ADMIN_EMAIL=<your private referee email>
-ADMIN_PASSWORD=<unique 24 to 48 character random password>
-WEB_ORIGIN=https://your-unique-app-name.fly.dev
-```
-
-Use the exact HTTPS origin without a path or trailing slash. Leave `KB_LOCAL_DEMO` and `INSTANCE_ID` unset. Use a fresh database for first launch. The admin is seeded once. Changing the environment password later does not rotate an existing account.
-
-Optional integrations use `GEMINI_API_KEY` and the three `VAPID_*` values in `.env.example`. Without keys, commentary and questions use match-based fallbacks and push is unavailable. Speech recognition needs a supported browser and microphone permission.
-
-## Release and verify
-
-With Node 22, Docker and Chrome installed, run `npm ci`, `npm audit`, `npm run build`, `npm test` and `npm run test:e2e` before release. Use a disposable test database for `npm run test:contract`. It clears test tables.
-
-Use [Fly secrets import](https://docs.fly.io/flyctl/cmd/fly_secrets_import) and [Fly deploy](https://docs.fly.io/flyctl/cmd/fly_deploy) with the same app name throughout. Stop if any command fails.
+Create a private local `.env.production` file (never commit it) containing the variables above with `WEB_ORIGIN=https://your-unique-krikbuzz-app.fly.dev`, then import secrets and deploy:
 
 ```powershell
 Get-Content -LiteralPath .env.production | fly secrets import --stage -a $app
 fly deploy -a $app
 fly status -a $app
-fly checks list -a $app
-Invoke-RestMethod "https://$app.fly.dev/api/ready"
-Invoke-RestMethod "https://$app.fly.dev/api/health/details"
 ```
 
-Confirm two running Machines, passing checks, `status=ok`, `dbOk=true` and `busMode=redis`. If only one Machine exists, use `fly scale count 2 -a $app` after checking the cost. The Redis lease elects one simulator. A follower uses [Fly request replay](https://docs.fly.io/networking/dynamic-request-routing) to route referee commands to the leader before execution.
+## Post-Deploy Verification Checklist
 
-Open the HTTPS site in two separate browser profiles. Verify the score advances, fan sign-in works, admin pause and resume affect both screens, and an offline fan reconnects without duplicate deliveries. Check the browser is using a secure WebSocket. Test optional integrations with your configured keys before promising them to judges.
-
-For updates, back up the database, keep the previous working image reference and check schema compatibility before release. If a rollout fails, restore the previous compatible image with `fly deploy -a $app --image <previous-image>` and repeat the checks. A code rollback does not undo migrations.
+1. **API readiness & AI status:**
+   ```powershell
+   Invoke-RestMethod "https://<your-domain>/api/ready"
+   Invoke-RestMethod "https://<your-domain>/api/health/details"
+   ```
+   Confirm `status=ok`, `dbOk=true`, `llmProvider=gemini`, and `busMode=redis` (or `memory` if Redis is omitted on a single instance).
+2. **Enable Google OAuth on your live domain:**
+   - Open Google Cloud Console -> **APIs & Services -> Credentials -> your Web OAuth Client ID**.
+   - Add `https://<your-domain>` under **Authorized JavaScript origins** and click **Save**.
+   - Confirm `https://<your-domain>/api/auth/providers` returns your `googleClientId`.
+3. **Smoke test in the browser:**
+   - Open `https://<your-domain>` and verify live international and domestic matches load.
+   - Open a live match and test **Ball-by-Ball**, **Scorecard**, and **Ask Krikbuzz**.
+   - Open `/login` and sign in with **Continue with Google** (or your `ADMIN_EMAIL` account to verify the Demo Sandbox and Referee panel).
