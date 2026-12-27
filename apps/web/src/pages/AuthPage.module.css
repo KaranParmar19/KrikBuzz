@@ -34,6 +34,34 @@
   color: var(--muted);
   font: 1.08rem/1.45 var(--copy);
 }
+.googleBlock {
+  margin-bottom: 20px;
+}
+.googleMount {
+  min-height: 44px;
+  display: flex;
+  justify-content: flex-start;
+}
+.googleStatus {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.orDivider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.orDivider::before,
+.orDivider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
 .form {
   display: grid;
   gap: 16px;

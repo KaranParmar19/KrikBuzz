@@ -59,6 +59,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 }
 
 export const api = {
+  authProviders: () => apiFetch<{ googleClientId: string | null }>('/api/auth/providers'),
+  googleAuth: (credential: string) =>
+    apiFetch<{ token: string; user: PublicUser }>('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    }),
   signup: (email: string, password: string, name: string) =>
     apiFetch<{ token: string; user: PublicUser }>('/api/auth/signup', {
       method: 'POST',

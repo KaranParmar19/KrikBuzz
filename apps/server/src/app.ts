@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
@@ -22,6 +23,7 @@ import { matches, users } from './db/schema.js';
 import { AppError, isPgUniqueViolation } from './errors.js';
 import { AuthService } from './auth/service.js';
 import { createAuthGuards } from './auth/guards.js';
+import { verifyGoogleIdToken } from './auth/google.js';
 import { MatchService } from './matches/service.js';
 import { PredictionService } from './predictions/service.js';
 import { ChatService } from './chat/service.js';
@@ -187,6 +189,83 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   });
 
   // ---- Auth ----
+  app.get('/api/auth/providers', async () => {
+    return {
+      googleClientId: config.GOOGLE_CLIENT_ID ?? null,
+    };
+  });
+
+  app.post('/api/auth/google', async (req, reply) => {
+    if (!config.GOOGLE_CLIENT_ID) {
+      throw new AppError(503, 'google_auth_disabled', 'Google Sign-In is not configured on this server');
+    }
+
+    const clientIp = resolveClientIp(req, config);
+    const rl = await deps.limiter.check(`google:ip:${clientIp}`, 30, 60_000);
+    if (!rl.allowed) {
+      throw new AppError(429, 'rate_limited', 'Too many sign-in attempts. Try again shortly.', {
+        retryAfter: rl.retryAfterSec,
+      });
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const credential = typeof body.credential === 'string' ? body.credential.trim() : '';
+    if (credential.length < 20 || credential.length > 4096) {
+      throw new AppError(400, 'validation_error', 'Invalid Google sign-in token');
+    }
+
+    const identity = await verifyGoogleIdToken(credential, config.GOOGLE_CLIENT_ID);
+    if (!identity) {
+      throw new AppError(401, 'invalid_google_token', 'Could not verify Google account. Try signing in again.');
+    }
+
+    let [user] = await deps.db
+      .select()
+      .from(users)
+      .where(eq(users.email, identity.email))
+      .limit(1);
+
+    if (!user) {
+      const unguessableHash = await deps.auth.hashPassword(randomBytes(32).toString('hex'));
+      try {
+        const [created] = await deps.db
+          .insert(users)
+          .values({
+            email: identity.email,
+            passwordHash: unguessableHash,
+            name: identity.name,
+            role: 'fan',
+          })
+          .returning();
+        user = created;
+      } catch (err) {
+        if (isPgUniqueViolation(err)) {
+          const [existing] = await deps.db
+            .select()
+            .from(users)
+            .where(eq(users.email, identity.email))
+            .limit(1);
+          user = existing;
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    if (!user) {
+      throw new AppError(500, 'auth_failed', 'Could not complete Google sign-in');
+    }
+
+    const publicUser: PublicUser = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    };
+    const token = await deps.auth.signToken(publicUser);
+    return reply.status(200).send({ token, user: publicUser });
+  });
+
   app.post('/api/auth/signup', async (req, reply) => {
     const clientIp = resolveClientIp(req, config);
     const rl = await deps.limiter.check(`signup:${clientIp}`, 30, 60_000);

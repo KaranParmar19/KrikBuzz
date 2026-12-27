@@ -33,6 +33,10 @@ const envSchema = z.object({
   ADMIN_EMAIL: z.string().email().default('admin@krikbuzz.local'),
   ADMIN_PASSWORD: z.string().min(8).default('admin-change-me-123'),
   ADMIN_NAME: z.string().min(1).max(40).default('Match Referee'),
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() ? v.trim() : undefined)),
   WEB_ORIGIN: z.string().default('http://localhost:5173,http://localhost:8080'),
   SIM_ENABLED: boolFromEnv.transform((v) => v ?? true),
   SIM_INTERVAL_MS: z.coerce.number().int().min(200).max(3000).default(2500),
