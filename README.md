@@ -159,6 +159,39 @@ sequenceDiagram
 
 ---
 
+## Feature Status
+
+Every feature below reflects current live behavior on [krikbuzz-rgp7.onrender.com](https://krikbuzz-rgp7.onrender.com) and local Docker setups:
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Live world cricket scores (RSS + Header + Summary + Play-by-Play) | Live in production | 29 active fixtures grouped by International, Leagues, and State divisions with cached 404 crest filtering |
+| Live ball-by-ball commentary, crease split, `This Over` pips, full scorecards | Live in production | Real ESPN play-by-play deliveries, partnerships, and session notes synced across tabs |
+| Ask Krikbuzz (Gemini 3.5 Flash Lite + deterministic fallback + voice input) | Live in production | Grounded in `LIVE_MATCH_JSON`; refuses out-of-scope questions; voice input uses browser Web Speech API (`en-IN`) |
+| Google OAuth Sign-In (`POST /api/auth/google`) + Email/Password JWT auth | Live in production | RS256 Google OIDC JWKS verification via `jose`; constant-latency bcrypt login |
+| Live fan chat with sliding-window rate limiting and moderation | Live in production | 5 messages / 10 s limit, local English/Hinglish lexicon + Gemini classifier |
+| Simulated Demo Lab (`/m/demo`, `/m/ind-sa`, `/m/mi-csk`), over predictions, leaderboard, referee `/admin` | Live (gated by test/admin login) | Keeps fake rooms hidden from regular visitors while letting judges test WebSocket replay and over scoring |
+| Daylight and Obsidian Dark themes (`ThemeTab`) + `GlideNavbar` + PWA offline shell | Live in production | Verified WCAG AA contrast (`17.53:1` light, `19.53:1` dark, `3.82:1` dark border) and `prefers-reduced-motion` support |
+| Multi-instance Redis pub/sub fan-out and leader failover | Verified locally (`docker-compose.scale.yml`) | Render free deployment runs 1 instance (`busMode=memory`); add `REDIS_URL` to scale horizontally |
+| Cloudflare Turnstile, Cloudflare Access JWKS, Web Push VAPID alerts | Implemented, opt-in via env vars | Activate automatically when `TURNSTILE_SECRET`, `CF_ACCESS_*`, or `VAPID_*` keys are configured |
+
+---
+
+## AI Usage Log
+
+This project uses AI both as a development assistant during engineering and as a grounded runtime feature inside the application.
+
+### How AI was used during development
+- **Architecture and backend hardening:** Used AI coding assistance (Antigravity / Gemini) to scaffold initial Drizzle schemas, refactor Fastify routes, audit authorization and Cloudflare security controls (timing-safe login, atomic Redis Lua rate limits, Web Push SSRF guards, WebSocket origin validation), and add Google OIDC JWKS verification.
+- **Frontend redesign and accessibility passes:** Used AI assistance with explicit `antislop`, `antislop-human`, and `antislop-copywriting` review loops to replace card-heavy layouts with an asymmetric broadsheet directory, port Framer `GlideNavbar` and `ThemeTab` components natively into React + CSS Modules, and remove robotic copy.
+- **Human verification and debugging:** Every generated change was verified against real builds, automated checks, and live traffic. Manual diagnosis and live verification caught and resolved real production issues including ESPN domestic logo `404` responses, deprecated `gemini-2.5-flash` `404` errors on new API keys (migrated to `gemini-3.5-flash-lite` with `thinkingLevel: "MINIMAL"`), background simulator Gemini quota exhaustion (`429`), dark-mode border contrast failure (`2.61:1` caught by `contrast-check.py`, raised to `3.82:1`), and Neon Postgres idle-disconnect error handling in `CommentaryBatcher`.
+
+### How AI runs in the live product
+- **Runtime model:** Google Gemini REST API (`gemini-3.5-flash-lite`) with strict JSON schema output (`responseMimeType: "application/json"`).
+- **Grounding and guardrails:** Every Ask Krikbuzz call receives only the current match's `LIVE_MATCH_JSON` or computed scorecard facts and must return `{ answerable, answer }`. Background demo simulator ticks stay on deterministic cricket templates so real user queries never compete with idle simulation for API quota.
+
+---
+
 ## Repository Layout
 
 | Path | Responsibility |
