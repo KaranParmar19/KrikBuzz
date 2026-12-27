@@ -9,12 +9,13 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
-    if: ${{ vars.RENDER_HEALTH_URL != '' }}
+    env:
+      TARGET_URL: ${{ vars.RENDER_HEALTH_URL || 'https://krikbuzz-rgp7.onrender.com/api/health' }}
     steps:
       - name: Ping /api/health
         run: |
-          status=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "${{ vars.RENDER_HEALTH_URL }}")
-          echo "GET ${{ vars.RENDER_HEALTH_URL }} -> HTTP ${status}"
+          status=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "${TARGET_URL}")
+          echo "GET ${TARGET_URL} -> HTTP ${status}"
           if [ "$status" -lt 200 ] || [ "$status" -ge 400 ]; then
             exit 1
           fi
