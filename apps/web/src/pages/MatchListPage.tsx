@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import type { LiveExternalMatch } from '@krikbuzz/shared';
+import type { LiveExternalMatch, LiveMatchCategory } from '@krikbuzz/shared';
 import { api } from '../lib/api';
 import { formatRelativeAge } from '../lib/offline';
 import { deriveTeamCode } from '../lib/winProbability';
@@ -9,17 +9,92 @@ import { useAuthStore } from '../stores/auth';
 import { getWatchedLiveId, isDemoAccount, setWatchedLiveId } from '../lib/watchedMatch';
 import styles from './MatchListPage.module.css';
 
+type CategoryFilter = 'all' | LiveMatchCategory;
+
+const CATEGORY_META: Record<LiveMatchCategory, { label: string; tag: string; order: number }> = {
+  international: { label: 'International', tag: 'International', order: 0 },
+  women: { label: "Women's", tag: "Women's", order: 1 },
+  league: { label: 'T20 & Leagues', tag: 'T20 League', order: 2 },
+  domestic: { label: 'Domestic & State', tag: 'Domestic', order: 3 },
+};
+
+interface TournamentGroup {
+  key: string;
+  seriesName: string;
+  country: string;
+  category: LiveMatchCategory;
+  matches: LiveExternalMatch[];
+  liveCount: number;
+  subGroups: Array<{ label: string; count: number }>;
+}
+
+const DEFAULT_VISIBLE_LIMIT = 4;
+
+function RevealBand({
+  children,
+  className,
+  ariaLabel,
+  delayMs = 0,
+}: {
+  children: React.ReactNode;
+  className: string;
+  ariaLabel: string;
+  delayMs?: number;
+}) {
+  const ref = useRef<HTMLElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { rootMargin: '0px 0px -40px 0px', threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section
+      ref={ref}
+      className={className}
+      aria-label={ariaLabel}
+      data-revealed={visible}
+      style={{ transitionDelay: `${delayMs}ms` }}
+    >
+      {children}
+    </section>
+  );
+}
+
 export function MatchListPage() {
   const user = useAuthStore((s) => s.user);
   const demoAccess = isDemoAccount(user);
 
   const [liveFilter, setLiveFilter] = useState<'live' | 'all'>('live');
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  const [countryFilter, setCountryFilter] = useState<string>('all');
+  const [subGroupByTournament, setSubGroupByTournament] = useState<Record<string, string>>({});
+  const [expandedTournaments, setExpandedTournaments] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [selectedLiveId, setSelectedLiveId] = useState<string | null>(() => getWatchedLiveId());
 
   useEffect(() => {
-    document.title = 'Krikbuzz Live | World Cricket Wire';
+    document.title = 'Krikbuzz Live | Live Cricket Scores';
   }, []);
 
   const matchesQuery = useQuery({
@@ -72,18 +147,121 @@ export function MatchListPage() {
     }
   }, [spotlight?.id]);
 
+  // Step 1: Status scope (Live vs All)
+  const statusScoped = useMemo(() => {
+    if (liveFilter === 'live') return allExternal.filter((m) => m.status === 'live');
+    return allExternal;
+  }, [allExternal, liveFilter]);
+
+  // Category counts for format filter tabs
+  const categoryCounts = useMemo(() => {
+    const counts: Record<CategoryFilter, number> = {
+      all: statusScoped.length,
+      international: 0,
+      women: 0,
+      league: 0,
+      domestic: 0,
+    };
+    for (const m of statusScoped) {
+      const cat = m.category ?? 'domestic';
+      counts[cat] += 1;
+    }
+    return counts;
+  }, [statusScoped]);
+
+  // Step 2: Category scope
+  const categoryScoped = useMemo(() => {
+    if (categoryFilter === 'all') return statusScoped;
+    return statusScoped.filter((m) => (m.category ?? 'domestic') === categoryFilter);
+  }, [statusScoped, categoryFilter]);
+
+  // Country index derived from active category
+  const countryOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const m of categoryScoped) {
+      const c = m.country || 'International';
+      map.set(c, (map.get(c) ?? 0) + 1);
+    }
+    return [...map.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([country, count]) => ({ country, count }));
+  }, [categoryScoped]);
+
+  const effectiveCountry = useMemo(() => {
+    if (countryFilter === 'all') return 'all';
+    return countryOptions.some((c) => c.country === countryFilter) ? countryFilter : 'all';
+  }, [countryFilter, countryOptions]);
+
+  // Step 3: Country + Search filter
   const filteredExternal = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return allExternal.filter((m) => {
-      if (liveFilter === 'live' && m.status !== 'live') return false;
+    return categoryScoped.filter((m) => {
+      if (effectiveCountry !== 'all' && (m.country || 'International') !== effectiveCountry) {
+        return false;
+      }
       if (!q) return true;
       return (
         m.teamA.toLowerCase().includes(q) ||
         m.teamB.toLowerCase().includes(q) ||
+        (m.series ?? '').toLowerCase().includes(q) ||
+        (m.country ?? '').toLowerCase().includes(q) ||
+        (m.groupLabel ?? '').toLowerCase().includes(q) ||
         m.rawTitle.toLowerCase().includes(q)
       );
     });
-  }, [allExternal, liveFilter, search]);
+  }, [categoryScoped, effectiveCountry, search]);
+
+  // Step 4: Group by Tournament -> Country -> Division/State Group
+  const tournamentGroups = useMemo<TournamentGroup[]>(() => {
+    const map = new Map<string, TournamentGroup>();
+    for (const m of filteredExternal) {
+      const category = m.category ?? 'domestic';
+      const country = m.country || 'International';
+      const seriesName = m.series?.trim() || `${country} ${CATEGORY_META[category].label}`;
+      const key = `${category}::${country}::${seriesName}`;
+      let group = map.get(key);
+      if (!group) {
+        group = {
+          key,
+          seriesName,
+          country,
+          category,
+          matches: [],
+          liveCount: 0,
+          subGroups: [],
+        };
+        map.set(key, group);
+      }
+      group.matches.push(m);
+      if (m.status === 'live') group.liveCount += 1;
+    }
+
+    const list = [...map.values()];
+    for (const group of list) {
+      const subMap = new Map<string, number>();
+      for (const m of group.matches) {
+        const lbl = m.groupLabel?.trim();
+        if (lbl && /\b(group|elite|plate|pool|zone|division|final|semi|quarter)\b/i.test(lbl)) {
+          subMap.set(lbl, (subMap.get(lbl) ?? 0) + 1);
+        }
+      }
+      if (subMap.size >= 2) {
+        group.subGroups = [...subMap.entries()]
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([label, count]) => ({ label, count }));
+      }
+    }
+
+    list.sort((a, b) => {
+      const ordA = CATEGORY_META[a.category].order;
+      const ordB = CATEGORY_META[b.category].order;
+      if (ordA !== ordB) return ordA - ordB;
+      if (a.liveCount !== b.liveCount) return b.liveCount - a.liveCount;
+      return a.seriesName.localeCompare(b.seriesName);
+    });
+
+    return list;
+  }, [filteredExternal]);
 
   const spotlightScoreA = spotlight?.teamAScore
     ? `${spotlight.teamAScore}${spotlight.teamABatting ? '*' : ''}`
@@ -92,10 +270,13 @@ export function MatchListPage() {
     ? `${spotlight.teamBScore}${spotlight.teamBBatting ? '*' : ''}`
     : 'Yet to bat';
 
+  const hasActiveDrilldown =
+    Boolean(search.trim()) || effectiveCountry !== 'all' || categoryFilter !== 'all';
+
   return (
     <main id="main-content" className={styles.root}>
-      {/* BAND 1: Full-bleed floodlit stadium stage + interactive F1-style timing tower */}
-      <section className={styles.stageBand} aria-label="Live world cricket spotlight">
+      {/* BAND 1: Full-bleed floodlit stadium stage + interactive timing tower */}
+      <section className={styles.stageBand} aria-label="Featured live match">
         <img
           className={styles.stageArt}
           src={spotlight?.teamBBatting ? '/heatwave.webp' : '/monsoon.webp'}
@@ -108,23 +289,28 @@ export function MatchListPage() {
           <div className={styles.spotlight}>
             <div className={styles.dateline}>
               <span className={styles.liveSignal} data-live={liveExternal.length > 0}>
-                {liveExternal.length > 0 ? `${liveExternal.length} LIVE NOW` : 'WORLD WIRE'}
+                {liveExternal.length > 0 ? `${liveExternal.length} live` : 'World wire'}
               </span>
-              <span>ESPNCRICINFO LIVE FEED</span>
+              {spotlight?.series && (
+                <span>
+                  {spotlight.series}
+                  {spotlight.groupLabel ? ` · ${spotlight.groupLabel}` : ''}
+                </span>
+              )}
               {liveFeedQuery.data?.updatedAt && (
-                <span>UPDATED {formatRelativeAge(liveFeedQuery.data.updatedAt).toUpperCase()}</span>
+                <span>Updated {formatRelativeAge(liveFeedQuery.data.updatedAt)}</span>
               )}
             </div>
 
             {liveFeedQuery.isLoading ? (
               <div className={styles.stageState} role="status">
-                <h1>Connecting to live cricket wire...</h1>
-                <p>Pulling active international and domestic scorelines from ESPNcricinfo.</p>
+                <h1>Loading live cricket scores...</h1>
+                <p>Fetching active international and domestic matches from ESPNcricinfo.</p>
               </div>
             ) : liveFeedQuery.isError || !spotlight ? (
               <div className={styles.stageState} role="alert">
-                <h1>World cricket wire unavailable</h1>
-                <p>Could not reach the live feed right now. Interactive match centres remain active below.</p>
+                <h1>Live score feed unavailable</h1>
+                <p>Could not load active matches right now. Try refreshing in a moment.</p>
                 <button
                   type="button"
                   className={styles.stageAction}
@@ -149,15 +335,15 @@ export function MatchListPage() {
 
                 <div className={styles.stageFooter}>
                   <Link to={`/live/${spotlight.id}?view=ballbyball`} className={styles.stageAction}>
-                    Ball-by-ball live →
+                    Open ball-by-ball
                   </Link>
                   {demoAccess ? (
                     <a href="#match-centres" className={styles.stageJump}>
-                      Demo sandbox ↓
+                      Jump to demo sandbox
                     </a>
                   ) : (
                     <Link to={`/live/${spotlight.id}?view=scorecard`} className={styles.stageJump}>
-                      Full scorecard →
+                      View scorecard
                     </Link>
                   )}
                 </div>
@@ -165,14 +351,14 @@ export function MatchListPage() {
             )}
           </div>
 
-          <aside className={styles.tower} aria-label="Live match timing tower">
+          <aside className={styles.tower} aria-label="Featured live matches">
             <header className={styles.towerHead}>
-              <span>TIMING TOWER</span>
-              <span>SELECT MATCH</span>
+              <span>Featured live</span>
+              <span>Select match</span>
             </header>
             {towerMatches.length === 0 ? (
               <p className={styles.towerEmpty}>
-                {liveFeedQuery.isLoading ? 'Loading active fixtures...' : 'No active matches in tower.'}
+                {liveFeedQuery.isLoading ? 'Loading active fixtures...' : 'No live matches right now.'}
               </p>
             ) : (
               <ol className={styles.towerList}>
@@ -231,9 +417,8 @@ export function MatchListPage() {
             </h2>
             <p className={styles.railHeadline}>Simulated test rooms</p>
             <p className={styles.railDeck}>
-              Unlocked for your test account. Stress-test WebSocket delivery streams, win
-              probability curves, over predictions, and moderated chat without waiting for live
-              overs.
+              Active for your test account. Test WebSocket commentary, live win probability, over
+              predictions, and moderated fan chat on demand.
             </p>
           </div>
 
@@ -250,7 +435,7 @@ export function MatchListPage() {
                   className={styles.ruleBtn}
                   onClick={() => void matchesQuery.refetch()}
                 >
-                  Retry now
+                  Retry
                 </button>
               </div>
             ) : !matchesQuery.data || matchesQuery.data.matches.length === 0 ? (
@@ -274,7 +459,7 @@ export function MatchListPage() {
                     <div className={styles.runwayMain}>
                       <div className={styles.runwayMeta}>
                         <span className={styles.runwayStatus} data-live={m.status === 'live'}>
-                          DEMO · {m.status === 'live' ? 'LIVE' : m.status.toUpperCase()}
+                          Demo · {m.status === 'live' ? 'Live' : m.status}
                         </span>
                         <span>T{m.formatOvers}</span>
                         {m.series && <span>{m.series}</span>}
@@ -301,7 +486,7 @@ export function MatchListPage() {
                       <div className={styles.progressTrack} aria-hidden="true">
                         <span style={{ width: `${pct}%` }} />
                       </div>
-                      <span className={styles.enterCue}>Open sandbox →</span>
+                      <span className={styles.enterCue}>Open room</span>
                     </div>
                   </Link>
                 );
@@ -311,15 +496,15 @@ export function MatchListPage() {
         </section>
       )}
 
-      {/* BAND 3: Full-width Swiss broadsheet wire ledger (zero cards) */}
+      {/* BAND 3: Asymmetric Broadsheet Scores by Series, Country & State */}
       <section className={styles.wireSection} aria-labelledby="world-wire-heading">
         <div className={styles.wireHeader}>
-          <div>
-            <h2 id="world-wire-heading" className="section-title">
-              World Wire
+          <div className={styles.wireTitleGroup}>
+            <h2 id="world-wire-heading" className={styles.wireHeading}>
+              Live Scores
             </h2>
             <p className={styles.wireSub}>
-              {liveFeedQuery.data?.source ?? 'ESPNcricinfo Live RSS'}
+              {liveExternal.length} live right now
               {liveFeedQuery.data?.updatedAt
                 ? ` · updated ${formatRelativeAge(liveFeedQuery.data.updatedAt)}`
                 : ''}
@@ -328,10 +513,10 @@ export function MatchListPage() {
           </div>
 
           <div className={styles.wireControls}>
-            <div className={styles.wireTabs} role="group" aria-label="Filter world fixtures">
+            <div className={styles.statusSwitch} role="group" aria-label="Filter live or all matches">
               <button
                 type="button"
-                className={styles.wireTab}
+                className={styles.statusBtn}
                 data-active={liveFilter === 'live'}
                 aria-pressed={liveFilter === 'live'}
                 onClick={() => setLiveFilter('live')}
@@ -340,23 +525,23 @@ export function MatchListPage() {
               </button>
               <button
                 type="button"
-                className={styles.wireTab}
+                className={styles.statusBtn}
                 data-active={liveFilter === 'all'}
                 aria-pressed={liveFilter === 'all'}
                 onClick={() => setLiveFilter('all')}
               >
-                All fixtures ({allExternal.length})
+                All ({allExternal.length})
               </button>
             </div>
 
             <label htmlFor="wire-search" className="sr-only">
-              Filter fixtures by team name
+              Search team, state, or tournament
             </label>
             <input
               id="wire-search"
               type="search"
               className={styles.wireSearch}
-              placeholder="Filter team..."
+              placeholder="Search team, state, or series"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -367,55 +552,271 @@ export function MatchListPage() {
               onClick={() => void handleManualRefresh()}
               disabled={refreshing}
             >
-              {refreshing ? 'Syncing...' : 'Refresh wire'}
+              {refreshing ? 'Syncing...' : 'Refresh'}
             </button>
           </div>
         </div>
 
+        {/* Unified Filter Bar: Category tabs + Country index */}
+        <div className={styles.filterDock}>
+          <div className={styles.scopeBar} role="tablist" aria-label="Filter by cricket format">
+            {(
+              [
+                { id: 'all', label: 'All', count: categoryCounts.all },
+                { id: 'international', label: 'International', count: categoryCounts.international },
+                { id: 'league', label: 'T20 & Leagues', count: categoryCounts.league },
+                { id: 'domestic', label: 'Domestic & State', count: categoryCounts.domestic },
+                ...(categoryCounts.women > 0
+                  ? [{ id: 'women' as const, label: "Women's", count: categoryCounts.women }]
+                  : []),
+              ] as Array<{ id: CategoryFilter; label: string; count: number }>
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={categoryFilter === item.id}
+                className={styles.scopeTab}
+                onClick={() => {
+                  setCategoryFilter(item.id);
+                  setCountryFilter('all');
+                }}
+              >
+                <span>{item.label}</span>
+                <b className="tabular">{item.count}</b>
+              </button>
+            ))}
+          </div>
+
+          {countryOptions.length > 1 && (
+            <div className={styles.countryBar} role="group" aria-label="Filter by country">
+              <button
+                type="button"
+                className={styles.countryBtn}
+                data-active={effectiveCountry === 'all'}
+                aria-pressed={effectiveCountry === 'all'}
+                onClick={() => setCountryFilter('all')}
+              >
+                All countries
+              </button>
+              {countryOptions.map((c) => (
+                <button
+                  key={c.country}
+                  type="button"
+                  className={styles.countryBtn}
+                  data-active={effectiveCountry === c.country}
+                  aria-pressed={effectiveCountry === c.country}
+                  onClick={() => setCountryFilter(c.country)}
+                >
+                  {c.country} <span className="tabular">({c.count})</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         {liveFeedQuery.isLoading ? (
           <p className={styles.inlineState} role="status">
-            Loading world fixtures...
+            Loading live fixtures...
           </p>
-        ) : filteredExternal.length === 0 ? (
-          <p className={styles.inlineState}>
-            {search.trim()
-              ? `No fixtures matching "${search.trim()}". Clear the filter to view all ${allExternal.length} fixtures.`
-              : 'No matches currently live in this filter. Switch to All fixtures to see today’s schedule.'}
-          </p>
+        ) : tournamentGroups.length === 0 ? (
+          <div className={styles.inlineState}>
+            <p>
+              {search.trim()
+                ? `No matches found for "${search.trim()}". Clear the search or switch to All matches.`
+                : 'No matches are active in this filter right now.'}
+            </p>
+            <button
+              type="button"
+              className={styles.ruleBtn}
+              onClick={() => {
+                setCategoryFilter('all');
+                setCountryFilter('all');
+                setSearch('');
+              }}
+            >
+              Show all matches
+            </button>
+          </div>
         ) : (
-          <ul className={styles.ledger}>
-            {filteredExternal.map((m) => (
-              <li key={m.id} className={styles.ledgerRow}>
-                <span className={styles.ledgerStatus} data-live={m.status === 'live'}>
-                  {m.status === 'live' ? 'LIVE' : 'SCHED'}
-                </span>
+          <div
+            key={`${liveFilter}-${categoryFilter}-${effectiveCountry}`}
+            className={styles.seriesStream}
+          >
+            {tournamentGroups.map((group, groupIdx) => {
+              const activeSub = subGroupByTournament[group.key] ?? 'all';
+              const effectiveSub =
+                activeSub !== 'all' && group.subGroups.some((s) => s.label === activeSub)
+                  ? activeSub
+                  : 'all';
 
-                <span className={styles.ledgerSide} data-batting={m.teamABatting}>
-                  <span className={styles.ledgerTeam}>
-                    {m.teamA}
-                    {m.teamABatting ? ' *' : ''}
-                  </span>
-                  <strong className="tabular">{m.teamAScore ?? 'Yet to bat'}</strong>
-                </span>
+              const subFiltered =
+                effectiveSub === 'all'
+                  ? group.matches
+                  : group.matches.filter((m) => m.groupLabel === effectiveSub);
 
-                <span className={styles.ledgerVs} aria-hidden="true">
-                  v
-                </span>
+              const shouldClamp =
+                !hasActiveDrilldown &&
+                effectiveSub === 'all' &&
+                !expandedTournaments[group.key] &&
+                subFiltered.length > DEFAULT_VISIBLE_LIMIT;
 
-                <span className={styles.ledgerSide} data-batting={m.teamBBatting}>
-                  <span className={styles.ledgerTeam}>
-                    {m.teamB}
-                    {m.teamBBatting ? ' *' : ''}
-                  </span>
-                  <strong className="tabular">{m.teamBScore ?? 'Yet to bat'}</strong>
-                </span>
+              const visibleMatches = shouldClamp
+                ? subFiltered.slice(0, DEFAULT_VISIBLE_LIMIT)
+                : subFiltered;
 
-                <Link to={`/live/${m.id}`} className={styles.ledgerLink}>
-                  Open live →
-                </Link>
-              </li>
-            ))}
-          </ul>
+              return (
+                <RevealBand
+                  key={group.key}
+                  className={styles.seriesBand}
+                  ariaLabel={group.seriesName}
+                  delayMs={Math.min(groupIdx * 55, 220)}
+                >
+                  {/* Sticky left column: Country, Series Name, Live count, and Division/State Group switcher */}
+                  <div className={styles.seriesRail}>
+                    <span className={styles.seriesOrigin}>
+                      {group.country} · {CATEGORY_META[group.category].tag}
+                    </span>
+                    <h3 className={styles.seriesName}>{group.seriesName}</h3>
+                    <p className={`${styles.seriesStat} tabular`}>
+                      {group.liveCount > 0
+                        ? `${group.liveCount} live`
+                        : `${group.matches.length} scheduled`}
+                      {group.matches.length > group.liveCount && group.liveCount > 0
+                        ? ` · ${group.matches.length} total`
+                        : ''}
+                    </p>
+
+                    {group.subGroups.length > 0 && (
+                      <div
+                        className={styles.groupPills}
+                        role="group"
+                        aria-label={`Filter ${group.seriesName} by division`}
+                      >
+                        <button
+                          type="button"
+                          className={styles.groupBtn}
+                          data-active={effectiveSub === 'all'}
+                          aria-pressed={effectiveSub === 'all'}
+                          onClick={() =>
+                            setSubGroupByTournament((prev) => ({ ...prev, [group.key]: 'all' }))
+                          }
+                        >
+                          All ({group.matches.length})
+                        </button>
+                        {group.subGroups.map((sg) => (
+                          <button
+                            key={sg.label}
+                            type="button"
+                            className={styles.groupBtn}
+                            data-active={effectiveSub === sg.label}
+                            aria-pressed={effectiveSub === sg.label}
+                            onClick={() =>
+                              setSubGroupByTournament((prev) => ({ ...prev, [group.key]: sg.label }))
+                            }
+                          >
+                            {sg.label} ({sg.count})
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right column: Generous, high-legibility full-row match links */}
+                  <div className={styles.seriesMatches}>
+                    <ul className={styles.matchList}>
+                      {visibleMatches.map((m) => (
+                        <li key={m.id}>
+                          <Link
+                            to={`/live/${m.id}?view=ballbyball`}
+                            className={styles.matchRow}
+                          >
+                            <div className={styles.matchMeta}>
+                              <span className={styles.liveLabel} data-live={m.status === 'live'}>
+                                {m.status === 'live' ? 'Live' : 'Scheduled'}
+                              </span>
+                              {m.groupLabel && (
+                                <span className={styles.stageText}>{m.groupLabel}</span>
+                              )}
+                            </div>
+
+                            <div className={styles.teamsGrid}>
+                              <div className={styles.teamSide} data-batting={m.teamABatting}>
+                                <span className={styles.teamLabel}>
+                                  {m.teamALogo && (
+                                    <img
+                                      src={m.teamALogo}
+                                      alt=""
+                                      width={24}
+                                      height={24}
+                                      className={styles.teamCrest}
+                                      loading="lazy"
+                                    />
+                                  )}
+                                  <span className={styles.teamText}>
+                                    {m.teamA}
+                                    {m.teamABatting ? ' *' : ''}
+                                  </span>
+                                </span>
+                                <strong className={`${styles.teamScore} tabular`}>
+                                  {m.teamAScore ?? 'Yet to bat'}
+                                </strong>
+                              </div>
+
+                              <span className={styles.vsMark} aria-hidden="true">
+                                v
+                              </span>
+
+                              <div className={styles.teamSide} data-batting={m.teamBBatting}>
+                                <span className={styles.teamLabel}>
+                                  {m.teamBLogo && (
+                                    <img
+                                      src={m.teamBLogo}
+                                      alt=""
+                                      width={24}
+                                      height={24}
+                                      className={styles.teamCrest}
+                                      loading="lazy"
+                                    />
+                                  )}
+                                  <span className={styles.teamText}>
+                                    {m.teamB}
+                                    {m.teamBBatting ? ' *' : ''}
+                                  </span>
+                                </span>
+                                <strong className={`${styles.teamScore} tabular`}>
+                                  {m.teamBScore ?? 'Yet to bat'}
+                                </strong>
+                              </div>
+                            </div>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {subFiltered.length > DEFAULT_VISIBLE_LIMIT &&
+                      !hasActiveDrilldown &&
+                      effectiveSub === 'all' && (
+                        <button
+                          type="button"
+                          className={styles.expandBtn}
+                          onClick={() =>
+                            setExpandedTournaments((prev) => ({
+                              ...prev,
+                              [group.key]: !prev[group.key],
+                            }))
+                          }
+                        >
+                          {expandedTournaments[group.key]
+                            ? `Show fewer ${group.seriesName} matches`
+                            : `Show all ${subFiltered.length} ${group.seriesName} matches`}
+                        </button>
+                      )}
+                  </div>
+                </RevealBand>
+              );
+            })}
+          </div>
         )}
       </section>
     </main>

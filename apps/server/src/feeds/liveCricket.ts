@@ -4,6 +4,7 @@ import type {
   LiveCommentaryBall,
   LiveExternalMatch,
   LiveExternalMatchDetail,
+  LiveMatchCategory,
   LivePartnershipRow,
   LiveScoreTick,
   LiveScoresResponse,
@@ -587,6 +588,107 @@ function mapEspnPlayItem(item: any): LiveCommentaryBall | null {
   };
 }
 
+const CATEGORY_PRIORITY: Record<LiveMatchCategory, number> = {
+  international: 0,
+  women: 1,
+  league: 2,
+  domestic: 3,
+};
+
+const INDIAN_STATE_RE =
+  /\b(karnataka|uttar pradesh|keralam|kerala|odisha|puducherry|assam|tripura|bengal|railways|madhya pradesh|tamil nadu|baroda|uttarakhand|andhra|vidarbha|bihar|gujarat|mumbai|hyderabad|jharkhand|jammu|kashmir|services|saurashtra|haryana|chandigarh|maharashtra|chhattisgarh|rajasthan|himachal pradesh|delhi|punjab|goa|sikkim|meghalaya|manipur|mizoram|nagaland|arunachal)\b/i;
+
+function classifyLiveMatch(m: LiveExternalMatch): {
+  category: LiveMatchCategory;
+  country: string;
+  groupLabel?: string;
+} {
+  const series = (m.series ?? '').trim();
+  const title = (m.matchTitle ?? '').trim();
+  const teams = `${m.teamA} ${m.teamB}`;
+  const combined = `${series} ${title} ${teams}`;
+
+  // 1. Category classification
+  let category: LiveMatchCategory = 'domestic';
+  if (/\b(women|wpl|wbbl|women's)\b/i.test(combined)) {
+    category = 'women';
+  } else if (
+    /\b(tour of|icc\b|world cup|asia cup|champions trophy|ashes|tri-series|tri nation|test championship)\b/i.test(
+      series,
+    ) ||
+    (/\b(test|odi|t20i)\b/i.test(title) &&
+      !/\b(club|sports club|recreation|domestic|trophy|shield|county)\b/i.test(combined))
+  ) {
+    category = 'international';
+  } else if (
+    /\b(big bash|bbl|ipl|indian premier|street premier|ispl|sa20|psl|pakistan super|cpl|caribbean premier|bpl|bangladesh premier|ilt20|mlc|major league cricket|the hundred|super smash|lanka premier|lpl|global t20|t10|abu dhabi t10|premier league)\b/i.test(
+      series,
+    )
+  ) {
+    category = 'league';
+  } else {
+    category = 'domestic';
+  }
+
+  // 2. Country / host nation classification
+  let country = 'International';
+  const tourMatch = /tour of ([A-Za-z\s]+?)(?:\s+\d{4}|$)/i.exec(series);
+  if (tourMatch?.[1]) {
+    country = tourMatch[1].trim();
+  } else if (
+    /\b(vijay hazare|ranji|syed mushtaq|duleep|irani|deodhar|indian|ipl|wpl|ispl)\b/i.test(
+      series,
+    ) ||
+    INDIAN_STATE_RE.test(teams)
+  ) {
+    country = 'India';
+  } else if (
+    /\b(big bash|bbl|wbbl|sheffield shield|marsh|australia domestic|one-day cup)\b/i.test(series) ||
+    /\b(sydney|melbourne|brisbane|perth|adelaide|hobart|new south wales|victoria|queensland|tasmania|western australia|south australia)\b/i.test(
+      teams,
+    )
+  ) {
+    country = 'Australia';
+  } else if (
+    /\b(new zealand|plunket|ford trophy|super smash)\b/i.test(series) ||
+    /\b(auckland|wellington|otago|canterbury|central districts|northern districts)\b/i.test(teams)
+  ) {
+    country = 'New Zealand';
+  } else if (
+    /\b(major league 4-day|lanka premier|sri lanka)\b/i.test(series) ||
+    /\b(colombo|sinhalese|burgher|badureliya|kurunegala|panadura|tamil union|bloomfield|nugegoda|colts cricket)\b/i.test(
+      teams,
+    )
+  ) {
+    country = 'Sri Lanka';
+  } else if (
+    /\b(county championship|vitality blast|the hundred|metro bank|england)\b/i.test(series) ||
+    /\b(yorkshire|lancashire|surrey|kent|essex|somerset|warwickshire|hampshire|middlesex|nottinghamshire|sussex)\b/i.test(
+      teams,
+    )
+  ) {
+    country = 'England';
+  } else if (/\b(sa20|csa|south africa)\b/i.test(series)) {
+    country = 'South Africa';
+  } else if (/\b(psl|pakistan|quaid-e-azam)\b/i.test(series)) {
+    country = 'Pakistan';
+  } else if (/\b(bpl|bangladesh|dhaka premier)\b/i.test(series)) {
+    country = 'Bangladesh';
+  } else if (/\b(cpl|west indies|super50)\b/i.test(series)) {
+    country = 'West Indies';
+  } else if (/\b(ilt20|uae|abu dhabi|dubai)\b/i.test(series)) {
+    country = 'UAE';
+  } else if (/\b(zimbabwe|logan cup)\b/i.test(series)) {
+    country = 'Zimbabwe';
+  }
+
+  return {
+    category,
+    country,
+    groupLabel: title || undefined,
+  };
+}
+
 export class LiveCricketFeedService {
   private cached: { data: LiveScoresResponse; fetchedAt: number } | null = null;
   private inflight: Promise<LiveScoresResponse> | null = null;
@@ -833,6 +935,23 @@ export class LiveCricketFeedService {
             if (meta.teamB.overs) m.teamBOvers = meta.teamB.overs;
           }
         }
+
+        // Classify every fixture by category (international/league/domestic/women), country, and stage/group.
+        for (const m of parsed.matches) {
+          const info = classifyLiveMatch(m);
+          m.category = info.category;
+          m.country = info.country;
+          m.groupLabel = info.groupLabel;
+        }
+
+        // Order systematically: live international & top leagues first, then domestic, then upcoming.
+        parsed.matches.sort((a, b) => {
+          if (a.status !== b.status) return a.status === 'live' ? -1 : 1;
+          const catA = CATEGORY_PRIORITY[a.category ?? 'domestic'];
+          const catB = CATEGORY_PRIORITY[b.category ?? 'domestic'];
+          if (catA !== catB) return catA - catB;
+          return 0;
+        });
 
         this.recordTicks(parsed);
         this.cached = { data: parsed, fetchedAt: Date.now() };

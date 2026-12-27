@@ -147,6 +147,8 @@ export interface MatchSummary {
   score: ScoreSnapshot | null;
 }
 
+export type LiveMatchCategory = 'international' | 'league' | 'domestic' | 'women';
+
 export interface LiveExternalMatch {
   id: string;
   leagueId?: string;
@@ -168,6 +170,9 @@ export interface LiveExternalMatch {
   series?: string;
   matchTitle?: string;
   venue?: string;
+  category?: LiveMatchCategory;
+  country?: string;
+  groupLabel?: string;
   url: string;
   source: string;
 }
