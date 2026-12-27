@@ -43,8 +43,8 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v && v.trim() ? v.trim() : undefined)),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
-  GEMINI_MODEL_FAST: z.string().default('gemini-2.5-flash-lite'),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  GEMINI_MODEL_FAST: z.string().default('gemini-3.5-flash-lite'),
   VAPID_PUBLIC_KEY: z
     .string()
     .optional()

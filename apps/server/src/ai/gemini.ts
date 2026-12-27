@@ -1,8 +1,13 @@
 import { LlmRateLimitError, type GenerateJsonOptions, type LlmClient } from './llm.js';
 
+interface GeminiPart {
+  text?: string;
+  thought?: boolean;
+}
+
 interface GeminiCandidate {
   content?: {
-    parts?: Array<{ text?: string }>;
+    parts?: GeminiPart[];
   };
 }
 
@@ -30,13 +35,18 @@ export class GeminiClient implements LlmClient {
     const timer = setTimeout(() => controller.abort(), options.timeoutMs);
 
     try {
+      const generationConfig: Record<string, unknown> = {
+        responseMimeType: 'application/json',
+        responseSchema,
+        temperature: 0.2,
+      };
+      if (model.startsWith('gemini-3')) {
+        generationConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+      }
+
       const body: Record<string, unknown> = {
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema,
-          temperature: 0.2,
-        },
+        generationConfig,
       };
       if (options.systemInstruction) {
         body.systemInstruction = { parts: [{ text: options.systemInstruction }] };
@@ -58,7 +68,10 @@ export class GeminiClient implements LlmClient {
       }
 
       const data = (await res.json()) as GeminiResponse;
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parts = data.candidates?.[0]?.content?.parts ?? [];
+      const rawText =
+        parts.find((p) => !p.thought && typeof p.text === 'string')?.text ??
+        parts.at(-1)?.text;
       if (!rawText) return null;
       return JSON.parse(rawText) as T;
     } finally {

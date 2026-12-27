@@ -36,7 +36,7 @@ import type { PushService } from './push/service.js';
 import { isTrustedProxyAddress, resolveClientIp } from './security/clientIp.js';
 import { TurnstileVerifier } from './security/turnstile.js';
 import { CloudflareAccessVerifier } from './security/cloudflareAccess.js';
-import { answerLiveMatchQuestion, LiveCricketFeedService } from './feeds/liveCricket.js';
+import { askLiveMatchWithLlm, LiveCricketFeedService } from './feeds/liveCricket.js';
 
 export interface AppDependencies {
   config: AppConfig;
@@ -371,7 +371,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         throw new AppError(404, 'not_found', 'Live match not found');
       }
 
-      return answerLiveMatchQuestion(parsed.data.question, detail);
+      return askLiveMatchWithLlm(parsed.data.question, detail, deps.llm, config.GEMINI_MODEL);
     },
   );
 

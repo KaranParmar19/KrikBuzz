@@ -284,4 +284,27 @@ export async function seedInitialData(db: Database, config: AppConfig): Promise<
       throw new Error('ADMIN_EMAIL already belongs to a fan. Choose a separate admin email.');
     await db.update(users).set({ role: 'admin' }).where(eq(users.email, adminEmail));
   }
+
+  // Seed dedicated Demo Tester account in non-production / local demo environments
+  // so testers can sign in to view the simulated Demo Sandbox without affecting public real-data users.
+  if (!publicDeploy && config.NODE_ENV !== 'test') {
+    const demoEmail = 'demo@krikbuzz.local';
+    const existingDemo = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, demoEmail))
+      .limit(1);
+    if (existingDemo.length === 0) {
+      const demoHash = await bcrypt.hash('demo-test-1234', 10);
+      await db
+        .insert(users)
+        .values({
+          email: demoEmail,
+          passwordHash: demoHash,
+          name: 'Demo Tester',
+          role: 'fan',
+        })
+        .onConflictDoNothing();
+    }
+  }
 }

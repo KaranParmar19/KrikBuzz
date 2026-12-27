@@ -149,16 +149,74 @@ export interface MatchSummary {
 
 export interface LiveExternalMatch {
   id: string;
+  leagueId?: string;
   rawTitle: string;
   teamA: string;
+  teamACode?: string;
+  teamALogo?: string;
   teamAScore: string | null;
+  teamAOvers?: string | null;
   teamABatting: boolean;
   teamB: string;
+  teamBCode?: string;
+  teamBLogo?: string;
   teamBScore: string | null;
+  teamBOvers?: string | null;
   teamBBatting: boolean;
   status: 'live' | 'upcoming';
+  statusText?: string;
+  series?: string;
+  matchTitle?: string;
+  venue?: string;
   url: string;
   source: string;
+}
+
+export interface LiveBatterRow {
+  name: string;
+  dismissal: string;
+  runs: string;
+  balls: string;
+  fours: string;
+  sixes: string;
+  notOut: boolean;
+}
+
+export interface LiveBowlerRow {
+  name: string;
+  overs: string;
+  maidens: string;
+  runs: string;
+  wickets: string;
+  economy: string;
+}
+
+export interface LivePartnershipRow {
+  wicket: string;
+  runs: string;
+  overs: string;
+  batter1: string;
+  batter1Runs: string;
+  batter2: string;
+  batter2Runs: string;
+}
+
+export interface LiveCommentaryBall {
+  id: string;
+  overLabel: string;
+  overNumber: number;
+  ballNumber: number;
+  periodText: string;
+  shortText: string;
+  text: string;
+  runs: number;
+  pip: string;
+  isFour: boolean;
+  isSix: boolean;
+  isWicket: boolean;
+  batter: string;
+  bowler: string;
+  scoreText: string;
 }
 
 export interface LiveScoreTick {
@@ -175,8 +233,21 @@ export interface LiveExternalMatchDetail {
   updatedAt: string;
   stale: boolean;
   summary: string;
+  matchSubline?: string;
+  toss?: string;
+  currentRunRate?: number | null;
+  thisOverPips: string[];
   wicketsInHand: number | null;
   leadOrTrail: string | null;
+  battingTeamLabel?: string;
+  bowlingTeamLabel?: string;
+  battingNow: LiveBatterRow[];
+  bowlingNow: LiveBowlerRow[];
+  battingCard: LiveBatterRow[];
+  bowlingCard: LiveBowlerRow[];
+  partnerships: LivePartnershipRow[];
+  recentBalls: LiveCommentaryBall[];
+  matchNotes: string[];
   timeline: LiveScoreTick[];
   otherLive: LiveExternalMatch[];
 }
