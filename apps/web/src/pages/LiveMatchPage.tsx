@@ -259,6 +259,9 @@ export function LiveMatchPage() {
                     width={42}
                     height={42}
                     className={styles.crest}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
                   />
                 )}
                 <span className={styles.teamName}>{match.teamA}</span>
@@ -282,6 +285,9 @@ export function LiveMatchPage() {
                     width={42}
                     height={42}
                     className={styles.crest}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
                   />
                 )}
                 <span className={styles.teamName}>{match.teamB}</span>
@@ -411,7 +417,7 @@ export function LiveMatchPage() {
             <section className={styles.feedSection} aria-label="Live ball-by-ball commentary">
               <div className={styles.feedHead}>
                 <h2 className="section-title">Live Ball-by-Ball</h2>
-                <span className={styles.feedMeta}>ESPN live play-by-play</span>
+                <span className={styles.feedMeta}>Ball-by-ball commentary</span>
               </div>
 
               {data.recentBalls.length > 0 ? (
@@ -444,15 +450,15 @@ export function LiveMatchPage() {
               ) : (
                 <div className={styles.fallbackSummary}>
                   <p>
-                    Real-time ball-by-ball commentary is not published on the wire for this fixture
-                    yet. Live score totals and match details remain active.
+                    Ball-by-ball text isn&apos;t available for this match yet. You can still check
+                    the live score and match notes.
                   </p>
                   <button
                     type="button"
                     className={styles.inlineLinkBtn}
                     onClick={() => selectTab('scorecard')}
                   >
-                    View scorecard →
+                    Open scorecard
                   </button>
                 </div>
               )}
@@ -507,8 +513,8 @@ export function LiveMatchPage() {
                 <div className={styles.fallbackSummary}>
                   <h2 className="section-title">Match Summary</h2>
                   <p>
-                    {match.teamA} {scoreA} vs {match.teamB} {scoreB}. Detailed player-level
-                    scorecards are published for international and featured league fixtures.
+                    {match.teamA} {scoreA} vs {match.teamB} {scoreB}. Player-by-player batting and
+                    bowling tables are available for international and major league matches.
                   </p>
                 </div>
               )}
@@ -599,8 +605,8 @@ export function LiveMatchPage() {
               <div className={styles.askHead}>
                 <h2 className="section-title">Ask Krikbuzz</h2>
                 <p className={styles.askSub}>
-                  Grounded in live scorecard and ball-by-ball data for {match.teamA} vs{' '}
-                  {match.teamB}.
+                  Ask about {match.teamA} vs {match.teamB}. Answers come straight from the live
+                  scorecard and recent overs.
                 </p>
               </div>
 
@@ -630,6 +636,9 @@ export function LiveMatchPage() {
                     placeholder={`Ask about ${match.teamA} vs ${match.teamB}...`}
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
+                    onFocus={(e) =>
+                      e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+                    }
                     maxLength={240}
                   />
                 </div>
@@ -661,8 +670,8 @@ export function LiveMatchPage() {
                       <p className={styles.qaA}>{item.a}</p>
                       <span className={styles.qaMeta}>
                         {item.grounded
-                          ? `Verified from live feed (${match.teamA} vs ${match.teamB})`
-                          : 'Outside live match context'}
+                          ? `From live match scorecard (${match.teamA} vs ${match.teamB})`
+                          : "Not covered in this match's scorecard"}
                       </span>
                     </li>
                   ))}

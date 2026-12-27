@@ -199,7 +199,7 @@ export function Header({ matchId }: HeaderProps) {
 
   const navItems = useMemo<GlideNavItem[]>(() => {
     const base: GlideNavItem[] = [
-      { id: 'matches', label: 'World Wire', to: '/', icon: <LivePulseIcon /> },
+      { id: 'matches', label: 'Matches', to: '/', icon: <LivePulseIcon /> },
       {
         id: 'ballbyball',
         label: 'Ball-by-Ball',

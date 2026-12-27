@@ -112,8 +112,8 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
           Ask Krikbuzz
         </h2>
         <p className={styles.desc}>
-          Ask about the players, score, or a turning point. Answers stay strictly grounded in
-          deliveries recorded for this match.
+          Ask about players, the score, or a turning point. Answers come only from balls bowled in
+          this match.
         </p>
       </div>
 
@@ -185,8 +185,8 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
           <p>{result.answer}</p>
           <p className={`${styles.answerMeta} tabular`}>
             {result.grounded
-              ? `Based on match data up to ${result.oversLabel} overs (ball #${result.asOfSeq})`
-              : 'Out of scope for stored match data'}
+              ? `Based on balls bowled up to ${result.oversLabel} overs (ball #${result.asOfSeq})`
+              : "Not in this match's scorecard"}
           </p>
         </div>
       )}

@@ -91,7 +91,7 @@ function Shell() {
       </Routes>
       <footer className="site-footer">
         <Link to="/matches">All matches</Link>
-        <span>Live international scores via ESPNcricinfo RSS · Interactive ball-by-ball engine</span>
+        <span>Live scores from ESPNcricinfo · Built for match days</span>
       </footer>
     </>
   );

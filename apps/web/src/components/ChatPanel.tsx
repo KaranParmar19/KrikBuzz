@@ -76,7 +76,7 @@ export function ChatPanel({ matchId, messages, loading }: ChatPanelProps) {
           setError(`Slow down. You can send again in ${retry} s.`);
         } else if (err.status === 422) {
           // Keep text in the box so the fan can edit and resend.
-          setError(`Blocked by moderation: ${err.message}. Edit your message.`);
+          setError(`That message wasn't posted: ${err.message}. Edit it and try again.`);
         } else {
           setError(err.message);
         }
@@ -109,7 +109,7 @@ export function ChatPanel({ matchId, messages, loading }: ChatPanelProps) {
             <li className={styles.empty}>Loading chat messages...</li>
           ) : messages.length === 0 ? (
             <li className={styles.empty}>
-              <strong>First one in the stands!</strong>Who are you backing today?
+              <strong>First one in the stands.</strong> Who are you backing today?
             </li>
           ) : (
             messages.map((m) => (

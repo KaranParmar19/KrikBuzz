@@ -289,7 +289,7 @@ export function MatchListPage() {
           <div className={styles.spotlight}>
             <div className={styles.dateline}>
               <span className={styles.liveSignal} data-live={liveExternal.length > 0}>
-                {liveExternal.length > 0 ? `${liveExternal.length} live` : 'World wire'}
+                {liveExternal.length > 0 ? `${liveExternal.length} live` : 'Live scores'}
               </span>
               {spotlight?.series && (
                 <span>
@@ -305,12 +305,12 @@ export function MatchListPage() {
             {liveFeedQuery.isLoading ? (
               <div className={styles.stageState} role="status">
                 <h1>Loading live cricket scores...</h1>
-                <p>Fetching active international and domestic matches from ESPNcricinfo.</p>
+                <p>Pulling today's international, league, and domestic scorecards.</p>
               </div>
             ) : liveFeedQuery.isError || !spotlight ? (
               <div className={styles.stageState} role="alert">
                 <h1>Live score feed unavailable</h1>
-                <p>Could not load active matches right now. Try refreshing in a moment.</p>
+                <p>Couldn't load today's matches right now. Try refreshing in a moment.</p>
                 <button
                   type="button"
                   className={styles.stageAction}
@@ -339,7 +339,7 @@ export function MatchListPage() {
                   </Link>
                   {demoAccess ? (
                     <a href="#match-centres" className={styles.stageJump}>
-                      Jump to demo sandbox
+                      Demo rooms
                     </a>
                   ) : (
                     <Link to={`/live/${spotlight.id}?view=scorecard`} className={styles.stageJump}>
@@ -413,12 +413,12 @@ export function MatchListPage() {
         >
           <div className={styles.runwayRail}>
             <h2 id="centres-heading" className="section-title">
-              Demo Sandbox
+              Demo Rooms
             </h2>
-            <p className={styles.railHeadline}>Simulated test rooms</p>
+            <p className={styles.railHeadline}>Practice match rooms</p>
             <p className={styles.railDeck}>
-              Active for your test account. Test WebSocket commentary, live win probability, over
-              predictions, and moderated fan chat on demand.
+              Signed in with a test account. Try ball-by-ball updates, win probability, over
+              predictions, and fan chat without waiting for a live over.
             </p>
           </div>
 
@@ -544,6 +544,9 @@ export function MatchListPage() {
               placeholder="Search team, state, or series"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onFocus={(e) =>
+                e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+              }
             />
 
             <button
@@ -552,7 +555,7 @@ export function MatchListPage() {
               onClick={() => void handleManualRefresh()}
               disabled={refreshing}
             >
-              {refreshing ? 'Syncing...' : 'Refresh'}
+              {refreshing ? 'Updating...' : 'Refresh'}
             </button>
           </div>
         </div>
@@ -751,6 +754,9 @@ export function MatchListPage() {
                                       height={24}
                                       className={styles.teamCrest}
                                       loading="lazy"
+                                      onError={(e) => {
+                                        e.currentTarget.style.display = 'none';
+                                      }}
                                     />
                                   )}
                                   <span className={styles.teamText}>
@@ -777,6 +783,9 @@ export function MatchListPage() {
                                       height={24}
                                       className={styles.teamCrest}
                                       loading="lazy"
+                                      onError={(e) => {
+                                        e.currentTarget.style.display = 'none';
+                                      }}
                                     />
                                   )}
                                   <span className={styles.teamText}>

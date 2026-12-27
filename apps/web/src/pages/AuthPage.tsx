@@ -170,7 +170,7 @@ export function AuthPage({ mode }: AuthPageProps) {
       navigate(location.state?.from || '/');
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
-      else setError('Could not connect to Krikbuzz. Try again.');
+      else setError("Couldn't reach the server. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -187,7 +187,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           <h1 className={styles.title}>{mode === 'login' ? 'Log in' : 'Create account'}</h1>
           <p className={styles.subtitle}>
             {mode === 'login'
-              ? 'Sign in to join fan chat, save watched matches, or enter the demo sandbox.'
+              ? 'Sign in to join fan chat or open the practice match rooms.'
               : 'Create an account to join live fan chat and match rooms.'}
           </p>
         </div>
@@ -276,10 +276,10 @@ export function AuthPage({ mode }: AuthPageProps) {
 
         {mode === 'login' && (
           <div className={styles.demoBox}>
-            <p className={styles.demoTitle}>Demo &amp; Testing Sandbox</p>
+            <p className={styles.demoTitle}>Test Accounts</p>
             <p className={styles.demoCopy}>
-              Standard browsing displays live international cricket. Sign in with a test account to
-              unlock simulated ball-by-ball rooms.
+              You can follow live cricket without signing in. Use a test account below to try the
+              simulated practice rooms.
             </p>
             <div className={styles.demoActions}>
               <button
