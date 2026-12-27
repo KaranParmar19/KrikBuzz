@@ -25,7 +25,7 @@ function StumpsIcon() {
   );
 }
 
-function ScorecardIcon() {
+function TargetIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -35,8 +35,9 @@ function ScorecardIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <rect x="4" y="4" width="16" height="16" rx="2" />
-      <path d="M8 9h8M8 13h8M8 17h5" />
+      <path d="M21 12a9 9 0 1 1-9-9" />
+      <path d="M16 12a4 4 0 1 1-4-4" />
+      <path d="M12 12l9-9m0 0v4m0-4h-4" />
     </svg>
   );
 }
@@ -198,30 +199,31 @@ export function Header({ matchId }: HeaderProps) {
   };
 
   const navItems = useMemo<GlideNavItem[]>(() => {
+    const inDemoRoom = Boolean(matchId);
     const base: GlideNavItem[] = [
       { id: 'matches', label: 'Matches', to: '/', icon: <LivePulseIcon /> },
       {
         id: 'ballbyball',
         label: 'Ball-by-Ball',
-        to: activeLiveId ? `${liveBase}?view=ballbyball` : '/',
+        to: inDemoRoom ? demoPath : activeLiveId ? `${liveBase}?view=ballbyball` : demoPath,
         icon: <StumpsIcon />,
       },
       {
-        id: 'scorecard',
-        label: 'Scorecard',
-        to: activeLiveId ? `${liveBase}?view=scorecard` : '/',
-        icon: <ScorecardIcon />,
+        id: 'predict',
+        label: 'Predictions',
+        to: `${demoPath}?view=predict`,
+        icon: <TargetIcon />,
       },
       {
         id: 'chat',
         label: 'Fan Chat',
-        to: activeLiveId ? `${liveBase}?view=chat` : '/',
+        to: inDemoRoom ? `${demoPath}?view=chat` : activeLiveId ? `${liveBase}?view=chat` : `${demoPath}?view=chat`,
         icon: <ChatBubbleIcon />,
       },
       {
         id: 'ask',
         label: 'Ask Krikbuzz',
-        to: activeLiveId ? `${liveBase}?view=ask` : '/',
+        to: inDemoRoom ? `${demoPath}?view=ask` : activeLiveId ? `${liveBase}?view=ask` : `${demoPath}?view=ask`,
         icon: <MicIcon />,
       },
     ];
@@ -232,14 +234,18 @@ export function Header({ matchId }: HeaderProps) {
       base.push({ id: 'admin', label: 'Referee', to: '/admin', icon: <RefereeIcon /> });
     }
     return base;
-  }, [activeLiveId, liveBase, demoAccess, demoPath, user?.role]);
+  }, [activeLiveId, liveBase, demoAccess, demoPath, matchId, user?.role]);
 
   const activeNavId = useMemo(() => {
     if (location.pathname === '/admin') return 'admin';
     if (location.pathname === '/login' || location.pathname === '/signup') return '';
-    if (matchId) return demoAccess ? 'demo' : 'matches';
+    if (matchId) {
+      if (view === 'predict') return 'predict';
+      if (view === 'chat') return 'chat';
+      if (view === 'ask') return 'ask';
+      return demoAccess ? 'demo' : 'ballbyball';
+    }
     if (routeLiveId) {
-      if (view === 'scorecard') return 'scorecard';
       if (view === 'chat') return 'chat';
       if (view === 'ask') return 'ask';
       return 'ballbyball';

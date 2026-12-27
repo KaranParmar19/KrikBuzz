@@ -69,8 +69,7 @@ async function main() {
   const askService = new MatchAskService(llm, config.GEMINI_MODEL, (msg) =>
     console.warn(`[ask] ${msg}`),
   );
-  // Keep background simulated demo summaries on fast templates so Gemini quota stays reserved for user Ask & chat.
-  const summaryService = new InningsSummaryService(null, config.GEMINI_MODEL, (msg) =>
+  const summaryService = new InningsSummaryService(llm, config.GEMINI_MODEL, (msg) =>
     console.warn(`[summary] ${msg}`),
   );
   const pushService = new PushService(
@@ -100,9 +99,9 @@ async function main() {
     onError: (err) => console.error('[ws-hub]', err),
   });
 
-  // Keep 2.5s background demo ticks on cricket templates so Gemini free-tier quota is never exhausted by idle simulation.
+  // Call Gemini for live simulated commentary only when at least one viewer is connected to the match room.
   const commentaryBatcher = new CommentaryBatcher(
-    null,
+    llm,
     config.GEMINI_MODEL_FAST,
     async (matchId, result) => {
       await dbHandle.db
@@ -122,6 +121,7 @@ async function main() {
       });
     },
     (msg) => console.warn(`[commentary] ${msg}`),
+    (matchId) => (hub.getConnectionsByMatch()[matchId] ?? 0) > 0,
   );
 
   const simulator = new SimulatorRunner({

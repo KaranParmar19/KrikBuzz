@@ -280,10 +280,10 @@ export function AuthPage({ mode }: AuthPageProps) {
 
         {mode === 'login' && (
           <div className={styles.demoBox}>
-            <p className={styles.demoTitle}>Test Accounts</p>
+            <p className={styles.demoTitle}>Test Account</p>
             <p className={styles.demoCopy}>
-              You can follow live cricket without signing in. Use a test account below to try the
-              simulated practice rooms.
+              You can follow live cricket without signing in. Use the demo fan login below to try
+              over predictions, fan chat, and the practice match rooms.
             </p>
             <div className={styles.demoActions}>
               <button
@@ -294,20 +294,23 @@ export function AuthPage({ mode }: AuthPageProps) {
                   setPassword('demo-test-1234');
                 }}
               >
-                <strong>Demo Tester</strong>
+                <strong>Demo Fan</strong>
                 <span>demo@krikbuzz.local</span>
               </button>
-              <button
-                type="button"
-                className={styles.demoBtn}
-                onClick={() => {
-                  setEmail('admin@krikbuzz.local');
-                  setPassword('change-me-admin-password-123');
-                }}
-              >
-                <strong>Referee Admin</strong>
-                <span>admin@krikbuzz.local</span>
-              </button>
+              {typeof window !== 'undefined' &&
+                ['localhost', '127.0.0.1'].includes(window.location.hostname) && (
+                  <button
+                    type="button"
+                    className={styles.demoBtn}
+                    onClick={() => {
+                      setEmail('admin@krikbuzz.local');
+                      setPassword('change-me-admin-password-123');
+                    }}
+                  >
+                    <strong>Local Referee Admin</strong>
+                    <span>admin@krikbuzz.local</span>
+                  </button>
+                )}
             </div>
           </div>
         )}

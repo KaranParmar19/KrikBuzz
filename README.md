@@ -170,7 +170,8 @@ Every feature below reflects current live behavior on [krikbuzz-rgp7.onrender.co
 | Ask Krikbuzz (Gemini 3.5 Flash Lite + deterministic fallback + voice input) | Live in production | Grounded in `LIVE_MATCH_JSON`; refuses out-of-scope questions; voice input uses browser Web Speech API (`en-IN`) |
 | Google OAuth Sign-In (`POST /api/auth/google`) + Email/Password JWT auth | Live in production | RS256 Google OIDC JWKS verification via `jose`; constant-latency bcrypt login |
 | Live fan chat with sliding-window rate limiting and moderation | Live in production | 5 messages / 10 s limit, local English/Hinglish lexicon + Gemini classifier |
-| Simulated Demo Lab (`/m/demo`, `/m/ind-sa`, `/m/mi-csk`), over predictions, leaderboard, referee `/admin` | Live (gated by test/admin login) | Keeps fake rooms hidden from regular visitors while letting judges test WebSocket replay and over scoring |
+| Over predictions (`0-5`, `6-10`, `11+`), live leaderboard, and `/m/demo` WebSocket centre | Live in production | Direct **Predictions** tab in the main navbar for every visitor; `FOR SHARE` over-lock and unique-index double-pick prevention |
+| Grounded Gemini ball-by-ball commentary and innings summaries on `/m/demo` | Live in production | Viewer-gated (`active viewers > 0`) so judges see live LLM commentary while idle simulator runs cost zero quota |
 | Daylight and Obsidian Dark themes (`ThemeTab`) + `GlideNavbar` + PWA offline shell | Live in production | Verified WCAG AA contrast (`17.53:1` light, `19.53:1` dark, `3.82:1` dark border) and `prefers-reduced-motion` support |
 | Multi-instance Redis pub/sub fan-out and leader failover | Verified locally (`docker-compose.scale.yml`) | Render free deployment runs 1 instance (`busMode=memory`); add `REDIS_URL` to scale horizontally |
 | Cloudflare Turnstile, Cloudflare Access JWKS, Web Push VAPID alerts | Implemented, opt-in via env vars | Activate automatically when `TURNSTILE_SECRET`, `CF_ACCESS_*`, or `VAPID_*` keys are configured |
@@ -245,12 +246,12 @@ npm run dev:web
 - Frontend (Vite dev server proxying `/api` and `/ws`): `http://localhost:5173`
 - Backend API and WebSocket server: `http://localhost:8080`
 
-### Local Development Accounts (Seeded Automatically in Non-Production)
+### Test Accounts
 
-| Role | Email | Password | Access |
+| Role | Email | Password | Environment & Access |
 | --- | --- | --- | --- |
-| Demo Tester | `demo@krikbuzz.local` | `demo-test-1234` | Live cricket + simulated Demo Lab rooms |
-| Match Referee (Admin) | `admin@krikbuzz.local` | `change-me-admin-password-123` | Live cricket + Demo Lab + `/admin` Referee controls |
+| Demo Fan | `demo@krikbuzz.local` | `demo-test-1234` | Live Render & local dev: predictions, leaderboard, fan chat, Demo Lab |
+| Local Referee (Admin) | `admin@krikbuzz.local` | `change-me-admin-password-123` | Local dev only: full `/admin` referee controls (production uses your private `ADMIN_EMAIL`) |
 
 Seeding runs only when an account does not yet exist. Production enforces unique admin credentials, a 32+ character `JWT_SECRET`, and an `https://` `WEB_ORIGIN`.
 
@@ -322,13 +323,14 @@ npx tsx scripts/loadtest.ts --url ws://localhost:8080 --clients 50 --duration 20
 
 ### Measured Load-Test and Failover Benchmarks
 
-Recorded locally against `docker-compose.scale.yml` (two Node 22 API containers, Nginx 1.27, PostgreSQL 16, and Redis 7 on Windows Docker Desktop):
+Recorded on both the live Render production deployment (`wss://krikbuzz-rgp7.onrender.com`) and locally against `docker-compose.scale.yml` (two Node 22 API containers, Nginx 1.27, PostgreSQL 16, and Redis 7 on Windows Docker Desktop):
 
-| Scenario | Full-Fanout Balls | Spread (p50 / p95 / max) | Missed Seqs | Duplicates | Reconnect Replay (10 clients, 10 s offline) | Result |
+| Scenario | Full-Fanout Balls | Spread (p50 / p95 / max) | Missed Seqs | Duplicates | Reconnect Replay | Result |
 | --- | --- | --- | --- | --- | --- | --- |
-| Single instance (`dev:server`), 50 clients | 8 | 4 ms / 10 ms / 10 ms | 0 | 0 | 0/10 failures | PASS |
-| 2 instances + Nginx + Redis, 50 clients | 7 | 6 ms / 7 ms / 7 ms | 0 | 0 | 0/10 failures | PASS |
-| 2 instances + Nginx + Redis, 500 clients | 7 | 40 ms / 43 ms / 43 ms | 0 | 0 | 0/10 failures | PASS |
+| **Live Render (`wss://krikbuzz-rgp7.onrender.com`), 50 clients** | 6 | 22 ms / 28 ms / 28 ms | 0 | 0 | 0/5 failures (5 s offline) | PASS |
+| Single instance (`dev:server`), 50 clients | 8 | 4 ms / 10 ms / 10 ms | 0 | 0 | 0/10 failures (10 s offline) | PASS |
+| 2 instances + Nginx + Redis, 50 clients | 7 | 6 ms / 7 ms / 7 ms | 0 | 0 | 0/10 failures (10 s offline) | PASS |
+| 2 instances + Nginx + Redis, 500 clients | 7 | 40 ms / 43 ms / 43 ms | 0 | 0 | 0/10 failures (10 s offline) | PASS |
 
 **Leader failover check:** Stopping `api1` at `seq = 145` allowed `api2` to claim `kb:leader:sim` within 13 seconds, rebuild state from PostgreSQL, and emit balls `146..162` contiguously with zero gaps or duplicates.
 

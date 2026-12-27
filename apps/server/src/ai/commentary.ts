@@ -120,6 +120,7 @@ export class CommentaryBatcher {
     private readonly fastModel: string,
     private readonly onResult: (matchId: string, result: CommentaryLineResult) => Promise<void>,
     private readonly onWarn?: (msg: string) => void,
+    private readonly shouldUseLlm?: (matchId: string) => boolean,
   ) {}
 
   enqueue(ball: BallMessage): void {
@@ -180,6 +181,9 @@ export class CommentaryBatcher {
   ): Promise<Map<number, CommentaryLineResult>> {
     const out = new Map<number, CommentaryLineResult>();
     if (!this.llm || Date.now() < this.backoffUntil) {
+      return out;
+    }
+    if (this.shouldUseLlm && !batch.some((b) => this.shouldUseLlm!(b.matchId))) {
       return out;
     }
 

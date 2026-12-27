@@ -285,9 +285,9 @@ export async function seedInitialData(db: Database, config: AppConfig): Promise<
     await db.update(users).set({ role: 'admin' }).where(eq(users.email, adminEmail));
   }
 
-  // Seed dedicated Demo Tester account in non-production / local demo environments
-  // so testers can sign in to view the simulated Demo Sandbox without affecting public real-data users.
-  if (!publicDeploy && config.NODE_ENV !== 'test') {
+  // Seed dedicated Demo Tester fan account (non-privileged role='fan') so reviewers
+  // and testers always have a working test login for predictions, chat, and Demo Rooms.
+  if (config.NODE_ENV !== 'test') {
     const demoEmail = 'demo@krikbuzz.local';
     const existingDemo = await db
       .select({ id: users.id })
