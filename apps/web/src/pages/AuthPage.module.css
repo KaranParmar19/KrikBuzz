@@ -49,6 +49,52 @@
 .footer a {
   font-weight: bold;
 }
+.demoBox {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-bottom: 18px;
+}
+.demoTitle {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+.demoCopy {
+  margin: 5px 0 12px;
+  font-size: 0.88rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.demoActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.demoBtn {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.82rem;
+}
+.demoBtn strong {
+  font-size: 0.86rem;
+}
+.demoBtn span {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.demoBtn:hover {
+  border-color: var(--accent);
+  background: var(--raised);
+}
 @media (max-width: 760px) {
   .page {
     grid-template-columns: 1fr;

@@ -5,21 +5,27 @@ import type { LiveExternalMatch } from '@krikbuzz/shared';
 import { api } from '../lib/api';
 import { formatRelativeAge } from '../lib/offline';
 import { deriveTeamCode } from '../lib/winProbability';
+import { useAuthStore } from '../stores/auth';
+import { getWatchedLiveId, isDemoAccount, setWatchedLiveId } from '../lib/watchedMatch';
 import styles from './MatchListPage.module.css';
 
 export function MatchListPage() {
+  const user = useAuthStore((s) => s.user);
+  const demoAccess = isDemoAccount(user);
+
   const [liveFilter, setLiveFilter] = useState<'live' | 'all'>('live');
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
-  const [selectedLiveId, setSelectedLiveId] = useState<string | null>(null);
+  const [selectedLiveId, setSelectedLiveId] = useState<string | null>(() => getWatchedLiveId());
 
   useEffect(() => {
-    document.title = 'Krikbuzz Live | World Cricket Wire & Match Centres';
+    document.title = 'Krikbuzz Live | World Cricket Wire';
   }, []);
 
   const matchesQuery = useQuery({
     queryKey: ['matches'],
     queryFn: api.listMatches,
+    enabled: demoAccess,
     refetchInterval: 5000,
   });
 
@@ -60,6 +66,12 @@ export function MatchListPage() {
     return towerMatches[0] ?? null;
   }, [towerMatches, selectedLiveId]);
 
+  useEffect(() => {
+    if (spotlight?.id) {
+      setWatchedLiveId(spotlight.id);
+    }
+  }, [spotlight?.id]);
+
   const filteredExternal = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allExternal.filter((m) => {
@@ -84,16 +96,16 @@ export function MatchListPage() {
     <main id="main-content" className={styles.root}>
       {/* BAND 1: Full-bleed floodlit stadium stage + interactive F1-style timing tower */}
       <section className={styles.stageBand} aria-label="Live world cricket spotlight">
+        <img
+          className={styles.stageArt}
+          src={spotlight?.teamBBatting ? '/heatwave.webp' : '/monsoon.webp'}
+          alt=""
+          width={960}
+          height={540}
+          fetchPriority="high"
+        />
         <div className={styles.stageInner}>
           <div className={styles.spotlight}>
-            <img
-              className={styles.stageArt}
-              src={spotlight?.teamBBatting ? '/heatwave.webp' : '/monsoon.webp'}
-              alt=""
-              width={720}
-              height={480}
-              fetchPriority="high"
-            />
             <div className={styles.dateline}>
               <span className={styles.liveSignal} data-live={liveExternal.length > 0}>
                 {liveExternal.length > 0 ? `${liveExternal.length} LIVE NOW` : 'WORLD WIRE'}
@@ -136,12 +148,18 @@ export function MatchListPage() {
                 </h1>
 
                 <div className={styles.stageFooter}>
-                  <Link to={`/live/${spotlight.id}`} className={styles.stageAction}>
-                    Open live match →
+                  <Link to={`/live/${spotlight.id}?view=ballbyball`} className={styles.stageAction}>
+                    Ball-by-ball live →
                   </Link>
-                  <a href="#match-centres" className={styles.stageJump}>
-                    Ball-by-ball rooms ↓
-                  </a>
+                  {demoAccess ? (
+                    <a href="#match-centres" className={styles.stageJump}>
+                      Demo sandbox ↓
+                    </a>
+                  ) : (
+                    <Link to={`/live/${spotlight.id}?view=scorecard`} className={styles.stageJump}>
+                      Full scorecard →
+                    </Link>
+                  )}
                 </div>
               </div>
             )}
@@ -168,7 +186,10 @@ export function MatchListPage() {
                         className={styles.towerBtn}
                         data-active={active}
                         aria-pressed={active}
-                        onClick={() => setSelectedLiveId(m.id)}
+                        onClick={() => {
+                          setSelectedLiveId(m.id);
+                          setWatchedLiveId(m.id);
+                        }}
                       >
                         <span className={`${styles.towerNum} tabular`}>{num}</span>
                         <span className={styles.towerMatch}>
@@ -197,95 +218,98 @@ export function MatchListPage() {
         </div>
       </section>
 
-      {/* BAND 2: Asymmetric editorial runway for interactive ball-by-ball centres (zero cards) */}
-      <section
-        id="match-centres"
-        className={styles.runwaySection}
-        aria-labelledby="centres-heading"
-      >
-        <div className={styles.runwayRail}>
-          <h2 id="centres-heading" className="section-title">
-            Match Centres
-          </h2>
-          <p className={styles.railHeadline}>Ball-by-ball studios</p>
-          <p className={styles.railDeck}>
-            Open any room for sub-second WebSocket commentary, live win probability, cumulative run
-            worms, over predictions, moderated fan chat, and grounded match Q&amp;A.
-          </p>
-        </div>
-
-        <div className={styles.runwayList}>
-          {matchesQuery.isLoading ? (
-            <p className={styles.inlineState} role="status">
-              Loading interactive match centres...
+      {/* BAND 2: Demo Sandbox (shown ONLY when signed in with a demo/admin test account) */}
+      {demoAccess && (
+        <section
+          id="match-centres"
+          className={styles.runwaySection}
+          aria-labelledby="centres-heading"
+        >
+          <div className={styles.runwayRail}>
+            <h2 id="centres-heading" className="section-title">
+              Demo Sandbox
+            </h2>
+            <p className={styles.railHeadline}>Simulated test rooms</p>
+            <p className={styles.railDeck}>
+              Unlocked for your test account. Stress-test WebSocket delivery streams, win
+              probability curves, over predictions, and moderated chat without waiting for live
+              overs.
             </p>
-          ) : matchesQuery.isError ? (
-            <div className={styles.inlineState} role="alert">
-              <p>Could not load match centres right now.</p>
-              <button
-                type="button"
-                className={styles.ruleBtn}
-                onClick={() => void matchesQuery.refetch()}
-              >
-                Retry now
-              </button>
-            </div>
-          ) : !matchesQuery.data || matchesQuery.data.matches.length === 0 ? (
-            <p className={styles.inlineState}>No interactive match centres are active right now.</p>
-          ) : (
-            matchesQuery.data.matches.map((m, idx) => {
-              const codeA = deriveTeamCode(m.teamA, m.teamACode);
-              const codeB = deriveTeamCode(m.teamB, m.teamBCode);
-              const battingIsA = !m.score || m.score.battingTeam === m.teamA;
-              const oversDone = m.score ? m.score.legalBalls / Math.max(1, m.formatOvers * 6) : 0;
-              const pct = Math.min(100, Math.round(oversDone * 100));
-              const scoreText = m.score ? `${m.score.runs}/${m.score.wickets}` : '0/0';
-              const oversText = m.score ? `${m.score.overs}/${m.formatOvers} ov` : `0.0/${m.formatOvers} ov`;
+          </div>
 
-              return (
-                <Link key={m.id} to={`/m/${m.id}`} className={styles.runwayRow}>
-                  <span className={`${styles.runwayIdx} tabular`}>
-                    {String(idx + 1).padStart(2, '0')}
-                  </span>
+          <div className={styles.runwayList}>
+            {matchesQuery.isLoading ? (
+              <p className={styles.inlineState} role="status">
+                Loading demo rooms...
+              </p>
+            ) : matchesQuery.isError ? (
+              <div className={styles.inlineState} role="alert">
+                <p>Could not load demo rooms right now.</p>
+                <button
+                  type="button"
+                  className={styles.ruleBtn}
+                  onClick={() => void matchesQuery.refetch()}
+                >
+                  Retry now
+                </button>
+              </div>
+            ) : !matchesQuery.data || matchesQuery.data.matches.length === 0 ? (
+              <p className={styles.inlineState}>No simulated demo rooms are active right now.</p>
+            ) : (
+              matchesQuery.data.matches.map((m, idx) => {
+                const codeA = deriveTeamCode(m.teamA, m.teamACode);
+                const codeB = deriveTeamCode(m.teamB, m.teamBCode);
+                const battingIsA = !m.score || m.score.battingTeam === m.teamA;
+                const oversDone = m.score ? m.score.legalBalls / Math.max(1, m.formatOvers * 6) : 0;
+                const pct = Math.min(100, Math.round(oversDone * 100));
+                const scoreText = m.score ? `${m.score.runs}/${m.score.wickets}` : '0/0';
+                const oversText = m.score ? `${m.score.overs}/${m.formatOvers} ov` : `0.0/${m.formatOvers} ov`;
 
-                  <div className={styles.runwayMain}>
-                    <div className={styles.runwayMeta}>
-                      <span className={styles.runwayStatus} data-live={m.status === 'live'}>
-                        {m.status === 'live' ? 'LIVE' : m.status.toUpperCase()}
-                      </span>
-                      <span>T{m.formatOvers}</span>
-                      {m.series && <span>{m.series}</span>}
+                return (
+                  <Link key={m.id} to={`/m/${m.id}`} className={styles.runwayRow}>
+                    <span className={`${styles.runwayIdx} tabular`}>
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+
+                    <div className={styles.runwayMain}>
+                      <div className={styles.runwayMeta}>
+                        <span className={styles.runwayStatus} data-live={m.status === 'live'}>
+                          DEMO · {m.status === 'live' ? 'LIVE' : m.status.toUpperCase()}
+                        </span>
+                        <span>T{m.formatOvers}</span>
+                        {m.series && <span>{m.series}</span>}
+                      </div>
+
+                      <div className={styles.runwayMatchup}>
+                        <span className={battingIsA ? styles.activeSide : undefined}>
+                          <abbr title={m.teamA}>{codeA}</abbr> {m.teamA}
+                        </span>
+                        <span className={styles.runwayVs}>vs</span>
+                        <span className={!battingIsA ? styles.activeSide : undefined}>
+                          <abbr title={m.teamB}>{codeB}</abbr> {m.teamB}
+                        </span>
+                      </div>
+
+                      {m.venue && <p className={styles.runwayVenue}>{m.venue}</p>}
                     </div>
 
-                    <div className={styles.runwayMatchup}>
-                      <span className={battingIsA ? styles.activeSide : undefined}>
-                        <abbr title={m.teamA}>{codeA}</abbr> {m.teamA}
-                      </span>
-                      <span className={styles.runwayVs}>vs</span>
-                      <span className={!battingIsA ? styles.activeSide : undefined}>
-                        <abbr title={m.teamB}>{codeB}</abbr> {m.teamB}
-                      </span>
+                    <div className={styles.runwayScoreCol}>
+                      <div className={styles.runwayNumbers}>
+                        <strong className="tabular">{scoreText}</strong>
+                        <span className="tabular">{oversText}</span>
+                      </div>
+                      <div className={styles.progressTrack} aria-hidden="true">
+                        <span style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className={styles.enterCue}>Open sandbox →</span>
                     </div>
-
-                    {m.venue && <p className={styles.runwayVenue}>{m.venue}</p>}
-                  </div>
-
-                  <div className={styles.runwayScoreCol}>
-                    <div className={styles.runwayNumbers}>
-                      <strong className="tabular">{scoreText}</strong>
-                      <span className="tabular">{oversText}</span>
-                    </div>
-                    <div className={styles.progressTrack} aria-hidden="true">
-                      <span style={{ width: `${pct}%` }} />
-                    </div>
-                    <span className={styles.enterCue}>Enter room →</span>
-                  </div>
-                </Link>
-              );
-            })
-          )}
-        </div>
-      </section>
+                  </Link>
+                );
+              })
+            )}
+          </div>
+        </section>
+      )}
 
       {/* BAND 3: Full-width Swiss broadsheet wire ledger (zero cards) */}
       <section className={styles.wireSection} aria-labelledby="world-wire-heading">

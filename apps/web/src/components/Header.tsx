@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../stores/auth';
 import { useMatchStore } from '../stores/match';
+import { api } from '../lib/api';
+import { isDemoAccount, useWatchedLiveId } from '../lib/watchedMatch';
 import { isPushSupported, subscribeWicketAlerts, unsubscribeWicketAlerts } from '../lib/push';
 import { BellIcon, MicIcon } from './Icons';
 import { GlideNavbar, type GlideNavItem } from './GlideNavbar';
@@ -22,7 +25,7 @@ function StumpsIcon() {
   );
 }
 
-function TargetIcon() {
+function ScorecardIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -32,9 +35,24 @@ function TargetIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M21 12a9 9 0 1 1-9-9" />
-      <path d="M16 12a4 4 0 1 1-4-4" />
-      <path d="M12 12l9-9m0 0v4m0-4h-4" />
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="M8 9h8M8 13h8M8 17h5" />
+    </svg>
+  );
+}
+
+function DemoLabIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9 3h6M10 3v6l-4.5 7.8A2 2 0 0 0 7.2 20h9.6a2 2 0 0 0 1.7-3.2L14 9V3" />
+      <path d="M8 15h8" />
     </svg>
   );
 }
@@ -111,8 +129,31 @@ export function Header({ matchId }: HeaderProps) {
     return () => document.removeEventListener('pointerdown', close);
   }, [open]);
 
-  const matchPath = matchId ? `/m/${matchId}` : '/m/demo';
-  const view = new URLSearchParams(location.search).get('view') ?? 'match';
+  const liveRoute = /^\/live\/([^/]+)/.exec(location.pathname);
+  const routeLiveId = liveRoute?.[1] ?? null;
+  const watchedLiveId = useWatchedLiveId();
+
+  const liveFeedQuery = useQuery({
+    queryKey: ['live-scores'],
+    queryFn: () => api.liveScores(false),
+    staleTime: 45_000,
+    refetchInterval: 60_000,
+  });
+
+  const activeLiveId = useMemo(() => {
+    if (routeLiveId) return routeLiveId;
+    const list = liveFeedQuery.data?.matches ?? [];
+    if (watchedLiveId && (list.length === 0 || list.some((m) => m.id === watchedLiveId))) {
+      return watchedLiveId;
+    }
+    const firstLive = list.find((m) => m.status === 'live') ?? list[0];
+    return firstLive?.id ?? watchedLiveId ?? null;
+  }, [routeLiveId, watchedLiveId, liveFeedQuery.data]);
+
+  const demoAccess = isDemoAccount(user);
+  const demoPath = matchId ? `/m/${matchId}` : '/m/demo';
+  const liveBase = activeLiveId ? `/live/${activeLiveId}` : '/';
+  const view = new URLSearchParams(location.search).get('view') ?? '';
   const watching = useMatchStore((s) => s.watching);
   const navigate = useNavigate();
 
@@ -159,26 +200,52 @@ export function Header({ matchId }: HeaderProps) {
   const navItems = useMemo<GlideNavItem[]>(() => {
     const base: GlideNavItem[] = [
       { id: 'matches', label: 'World Wire', to: '/', icon: <LivePulseIcon /> },
-      { id: 'centre', label: 'Ball-by-Ball', to: matchPath, icon: <StumpsIcon /> },
-      { id: 'predict', label: 'Predictions', to: `${matchPath}?view=predict`, icon: <TargetIcon /> },
-      { id: 'chat', label: 'Fan Chat', to: `${matchPath}?view=chat`, icon: <ChatBubbleIcon /> },
-      { id: 'ask', label: 'Ask Krikbuzz', to: `${matchPath}?view=ask`, icon: <MicIcon /> },
+      {
+        id: 'ballbyball',
+        label: 'Ball-by-Ball',
+        to: activeLiveId ? `${liveBase}?view=ballbyball` : '/',
+        icon: <StumpsIcon />,
+      },
+      {
+        id: 'scorecard',
+        label: 'Scorecard',
+        to: activeLiveId ? `${liveBase}?view=scorecard` : '/',
+        icon: <ScorecardIcon />,
+      },
+      {
+        id: 'chat',
+        label: 'Fan Chat',
+        to: activeLiveId ? `${liveBase}?view=chat` : '/',
+        icon: <ChatBubbleIcon />,
+      },
+      {
+        id: 'ask',
+        label: 'Ask Krikbuzz',
+        to: activeLiveId ? `${liveBase}?view=ask` : '/',
+        icon: <MicIcon />,
+      },
     ];
+    if (demoAccess) {
+      base.push({ id: 'demo', label: 'Demo Lab', to: demoPath, icon: <DemoLabIcon /> });
+    }
     if (user?.role === 'admin') {
       base.push({ id: 'admin', label: 'Referee', to: '/admin', icon: <RefereeIcon /> });
     }
     return base;
-  }, [matchPath, user?.role]);
+  }, [activeLiveId, liveBase, demoAccess, demoPath, user?.role]);
 
   const activeNavId = useMemo(() => {
     if (location.pathname === '/admin') return 'admin';
     if (location.pathname === '/login' || location.pathname === '/signup') return '';
-    if (matchId) {
-      if (view === 'predict' || view === 'chat' || view === 'ask') return view;
-      return 'centre';
+    if (matchId) return demoAccess ? 'demo' : 'matches';
+    if (routeLiveId) {
+      if (view === 'scorecard') return 'scorecard';
+      if (view === 'chat') return 'chat';
+      if (view === 'ask') return 'ask';
+      return 'ballbyball';
     }
     return 'matches';
-  }, [location.pathname, matchId, view]);
+  }, [location.pathname, matchId, routeLiveId, view, demoAccess]);
 
   return (
     <header className={styles.header}>

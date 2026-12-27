@@ -137,6 +137,40 @@ export function AuthPage({ mode }: AuthPageProps) {
           </button>
         </form>
 
+        {mode === 'login' && (
+          <div className={styles.demoBox}>
+            <p className={styles.demoTitle}>Demo &amp; Testing Sandbox</p>
+            <p className={styles.demoCopy}>
+              Standard browsing displays live international cricket. Sign in with a test account to
+              unlock simulated ball-by-ball rooms.
+            </p>
+            <div className={styles.demoActions}>
+              <button
+                type="button"
+                className={styles.demoBtn}
+                onClick={() => {
+                  setEmail('demo@krikbuzz.local');
+                  setPassword('demo-test-1234');
+                }}
+              >
+                <strong>Demo Tester</strong>
+                <span>demo@krikbuzz.local</span>
+              </button>
+              <button
+                type="button"
+                className={styles.demoBtn}
+                onClick={() => {
+                  setEmail('admin@krikbuzz.local');
+                  setPassword('change-me-admin-password-123');
+                }}
+              >
+                <strong>Referee Admin</strong>
+                <span>admin@krikbuzz.local</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         <p className={styles.footer}>
           {mode === 'login' ? (
             <>
