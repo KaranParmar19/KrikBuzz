@@ -106,14 +106,16 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
   };
 
   return (
-    <section className={`panel ${styles.wrap}`} aria-labelledby="ask-heading">
-      <h2 id="ask-heading" className={styles.heading}>
-        Ask Krikbuzz
-      </h2>
-      <p className={styles.desc}>
-        Ask about the players, score or a turning point. Answers use the deliveries recorded in this
-        match.
-      </p>
+    <section className={styles.wrap} aria-labelledby="ask-heading">
+      <div className={styles.head}>
+        <h2 id="ask-heading" className="section-title">
+          Ask Krikbuzz
+        </h2>
+        <p className={styles.desc}>
+          Ask about the players, score, or a turning point. Answers stay strictly grounded in
+          deliveries recorded for this match.
+        </p>
+      </div>
 
       <div className={styles.suggestions} role="group" aria-label="Suggested questions">
         {SUGGESTED_QUESTIONS.map((q) => (
@@ -127,7 +129,7 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
               void submitQuestion(q);
             }}
           >
-            {q} <span aria-hidden="true">↗</span>
+            {q}
           </button>
         ))}
       </div>
@@ -137,7 +139,7 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
           <label htmlFor="ask-question-input">Your question</label>
           <input
             id="ask-question-input"
-            className="input"
+            className={styles.inputLine}
             type="text"
             maxLength={300}
             value={question}
@@ -151,7 +153,7 @@ export function AskPanel({ matchId, currentOvers }: AskPanelProps) {
         {speechSupported && (
           <button
             type="button"
-            className={`btn ${listening ? styles.listening : ''}`}
+            className={`${styles.voiceBtn} ${listening ? styles.listening : ''}`}
             onClick={handleVoice}
             aria-label={listening ? 'Listening for voice question' : 'Ask with voice'}
             title="Ask with voice (en-IN)"

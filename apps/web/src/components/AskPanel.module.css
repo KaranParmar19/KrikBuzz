@@ -1,42 +1,51 @@
 .wrap {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 20px;
+  padding-top: 6px;
 }
 
-.heading {
-  font-size: 1.45rem;
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .desc {
-  font-size: 0.9rem;
+  font: 1.02rem/1.55 var(--copy);
   color: var(--muted);
 }
 
 .suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  border-top: 1px solid var(--border);
 }
 
 .chip {
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--raised);
+  min-height: 46px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-left: 2px solid transparent;
+  background: transparent;
   color: var(--text);
-  font-size: 0.88rem;
+  font-size: 0.96rem;
   font-weight: 600;
+  text-align: left;
+  transition: border-color 0.16s ease, padding-left 0.16s ease, color 0.16s ease;
 }
 
-.chip:hover {
-  border-color: var(--text);
+.chip:hover:not(:disabled) {
+  border-left-color: var(--accent);
+  padding-left: 10px;
+  color: var(--accent);
 }
 
 .form {
   display: flex;
-  gap: var(--space-2);
+  gap: 10px;
   align-items: flex-end;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -46,105 +55,81 @@
   min-width: 0;
 }
 
-.answerCard {
-  padding: var(--space-3);
+.inputLine {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 2px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px solid var(--border);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.inputLine:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+
+.voiceBtn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--raised);
+  color: var(--text);
 }
 
-.refusalCard {
-  padding: var(--space-3);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  background: var(--accent-bg);
-}
-
-.answerMeta {
-  margin-top: var(--space-2);
-  font-size: 0.82rem;
-  color: var(--muted);
+.voiceBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .listening {
   border-color: var(--accent);
   color: var(--accent);
+  background: var(--accent-bg);
 }
 
-.heading {
-  font-size: clamp(2rem, 4vw, 3rem);
-  font-weight: 800;
-}
-.desc {
-  font: 1.08rem/1.5 var(--copy);
-}
-.suggestions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
-  margin: 10px 0;
-}
-.chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  gap: 8px;
-  padding: 12px 14px;
-  font-size: 1rem;
-  background: var(--bg);
-  border-color: var(--border-subtle);
-}
-.chip span {
-  font-size: 1.25rem;
-  color: var(--accent);
-}
-.chip:hover {
-  border-color: var(--blue);
-  background: var(--turf-bg);
-}
 .answerCard {
   background: var(--turf-bg);
   border: 0;
-  border-left: 4px solid var(--blue);
-  border-radius: 0;
-  padding: 20px;
-  font: 1.15rem/1.55 var(--copy);
+  border-left: 3px solid var(--blue);
+  padding: 16px 18px;
+  font: 1.08rem/1.55 var(--copy);
 }
+
+.refusalCard {
+  padding: 16px 18px;
+  border: 0;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-bg);
+  font: 1rem/1.55 var(--copy);
+}
+
 .answerMeta {
+  margin-top: 8px;
   font-family: var(--font-body);
+  font-size: 0.82rem;
+  color: var(--muted);
 }
-@media (max-width: 540px) {
+
+@media (max-width: 580px) {
   .suggestions {
     grid-template-columns: 1fr;
   }
-  .chip {
-    padding: 6px 10px;
-  }
+
   .form {
     flex-wrap: wrap;
   }
+
   .inputGrow {
     flex-basis: 100%;
   }
+
   .form button:last-child {
     flex: 1;
-  }
-}
-
-@media (max-width: 540px) {
-  .wrap {
-    gap: 7px;
-  }
-  .desc {
-    font-size: 1rem;
-  }
-  .suggestions {
-    margin: 4px 0;
-    gap: 6px;
-  }
-  .chip {
-    font-size: 0.94rem;
-    min-height: 40px;
   }
 }
