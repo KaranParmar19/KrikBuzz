@@ -100,6 +100,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   const config = parsed.data;
   if (config.FLY_MACHINE_ID) config.INSTANCE_ID = config.FLY_MACHINE_ID;
+  if (!env.WEB_ORIGIN && env.RENDER_EXTERNAL_URL) {
+    config.WEB_ORIGIN = env.RENDER_EXTERNAL_URL.trim().replace(/\/+$/, '');
+  }
 
   if (Boolean(config.CF_ACCESS_TEAM_DOMAIN) !== Boolean(config.CF_ACCESS_AUD)) {
     throw new Error('CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD must both be set together');

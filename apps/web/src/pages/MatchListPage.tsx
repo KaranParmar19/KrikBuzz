@@ -37,7 +37,7 @@ function RevealBand({
   delayMs = 0,
 }: {
   children: React.ReactNode;
-  className: string;
+  className?: string;
   ariaLabel: string;
   delayMs?: number;
 }) {
