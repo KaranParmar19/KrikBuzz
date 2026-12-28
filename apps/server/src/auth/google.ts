@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
 const GOOGLE_JWKS_URL = new URL('https://www.googleapis.com/oauth2/v3/certs');
 const GOOGLE_ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
@@ -26,11 +26,12 @@ export interface VerifiedGoogleIdentity {
 export async function verifyGoogleIdToken(
   idToken: string,
   clientId: string,
+  jwksOverride?: JWTVerifyGetKey,
 ): Promise<VerifiedGoogleIdentity | null> {
   if (!idToken || !clientId) return null;
 
   try {
-    const { payload } = await jwtVerify(idToken, getGoogleJwks(), {
+    const { payload } = await jwtVerify(idToken, jwksOverride ?? getGoogleJwks(), {
       issuer: GOOGLE_ISSUERS,
       audience: clientId,
     });
